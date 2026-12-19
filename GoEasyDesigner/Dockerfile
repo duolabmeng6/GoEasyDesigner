@@ -1,14 +1,12 @@
-FROM node:18-alpine
-WORKDIR /app
-COPY ./frontend .
-
-RUN npm install --registry=http://registry.npmmirror.com
-RUN npm run build
-
-# docker build -t my-node-app .
-# docker run -v ./frontend:/app -p 3000:3000 -it --rm --name my-running-app my-node-app /bin/sh
+FROM node:26-alpine AS frontend
+WORKDIR /app/frontend
+RUN npm install -g pnpm@12.30.1
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ .
+COPY TemplateProject/window/frontend/src/win/event.js /app/TemplateProject/window/frontend/src/win/event.js
+RUN pnpm run build
 
 FROM nginx:alpine-slim
-COPY --from=0 /app/dist /usr/share/nginx/html/
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 3005
+COPY --from=frontend /app/frontend/dist /usr/share/nginx/html/
+EXPOSE 80

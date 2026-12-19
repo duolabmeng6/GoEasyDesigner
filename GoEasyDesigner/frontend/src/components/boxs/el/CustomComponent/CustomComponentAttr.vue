@@ -38,7 +38,7 @@
 
 </template>
 <script setup>
-import {defineEmits, defineProps, ref} from "vue";
+import {  ref} from "vue";
 
 import {useAppStore} from '@/stores/appStore'
 import {loadModule} from "vue3-sfc-loader";
@@ -123,7 +123,7 @@ async function loadComponent() {
         return Promise.resolve(属性框html);
       }
       if (url === '/style.css') {
-        return Promise.resolve(自定义css);
+        return 属性框html.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? ''
       }
     },
     addStyle(textContent) {

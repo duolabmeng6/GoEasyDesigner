@@ -7,25 +7,26 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import {ElementPlusResolver, TDesignResolver} from 'unplugin-vue-components/resolvers'
 import IconsResolver from 'unplugin-icons/resolver'
-import vueJsx from '@vitejs/plugin-vue-jsx'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+    build: {
+        target: ['es2022', 'chrome107', 'safari16']
+    },
     server: {
-        host: "0.0.0.0",
+        host: '127.0.0.1',
         hmr: {
             host: 'localhost',
             protocol: 'ws',
         }
     },
     preview: {
-        host: "0.0.0.0",
+        host: '127.0.0.1',
         port: 3000,
     },
     publicDir: "public",
     plugins: [
         vue(),
-        vueJsx(),
         AutoImport({
             imports: ['vue'],
             resolvers: [
@@ -42,6 +43,8 @@ export default defineConfig({
             ],
         }),
         Components({
+            // Controls are registered with their UI prefix by Helper.js.
+            dirs: ['src/components/designer', 'src/components/common'],
             resolvers: [
                 // Auto register icon components
                 // 自动注册图标组件
@@ -59,13 +62,9 @@ export default defineConfig({
 
     ],
     resolve: {
+        dedupe: ["vue"],
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))
         }
-    },
-    esbuild: {
-        jsxFactory: 'h',
-        jsxFragment: 'Fragment',
-        // jsxInject: `import React from 'react'`,
     },
 })

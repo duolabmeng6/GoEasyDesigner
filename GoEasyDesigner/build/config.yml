@@ -1,0 +1,19 @@
+version: '3'
+info:
+  productName: GoEasyDesigner
+  companyName: duolabmeng6
+  productIdentifier: com.wails.GoEasyDesigner
+  version: "0.0.1"
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir: [.git, node_modules, build, dist]
+    watched_extension: ["*.go", "*.vue", "*.js", "*.css"]
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build
+      type: blocking
+    - cmd: wails3 task run
+      type: primary

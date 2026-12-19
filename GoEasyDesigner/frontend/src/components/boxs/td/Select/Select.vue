@@ -1,7 +1,7 @@
 <template>
   <t-select
       v-model="item.value"
-      :onChange="onSendEvent('onChange',item.value)"
+      @change="value => onSendEvent('onChange', value)"
       :multiple="item.multiple"
       :auto-width="item.autoWidth"
       :borderless="item.borderless"
@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import {defineEmits, defineProps} from "vue";
+
 
 const {item} = defineProps(['item'])
 const emits = defineEmits(["CustomEvent"]);

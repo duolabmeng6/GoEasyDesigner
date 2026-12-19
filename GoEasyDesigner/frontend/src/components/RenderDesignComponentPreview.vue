@@ -52,7 +52,7 @@
 </template>
 
 <script setup>
-import { defineProps } from 'vue';
+
 import { __load_data } from '@/win/__load_data'
 import { getItemStyleShape } from "@/public";
 

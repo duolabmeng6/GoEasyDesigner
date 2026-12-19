@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { ref, defineProps, defineEmits, computed, onMounted, onUnmounted } from 'vue'
+import { ref,   computed, onMounted, onUnmounted } from 'vue'
 import { useAppStore } from '@/stores/appStore'
 
 const store = useAppStore()

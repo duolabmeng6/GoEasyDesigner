@@ -1,31 +1,41 @@
 package mymodel
 
 import (
-	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
-func TestE文件监视模块(t *testing.T) {
-	文件监视, _ := New文件监视模块()
-	go func() {
-		文件监视.E开始()
-	}()
-
-	文件监视.E添加监视文件("/Users/ll/Documents/GitHub/projection_screen_tv/easyToTV/frontend/src/win/event.js", func(文件路径 string) {
-		fmt.Println("文件被修改，触发处理函数:", 文件路径)
-		// 在这里可以添加通知你的程序的逻辑
-	})
-
-	文件监视.E添加监视文件("/Users/ll/Documents/GitHub/projection_screen_tv/easyToTV/frontend/src/App.vue", func(文件路径 string) {
-		fmt.Println("文件被修改，触发处理函数:", 文件路径)
-	})
-
-	time.Sleep(10 * time.Second)
-	println("删除监视")
-
-	文件监视.E删除监视文件("/Users/ll/Documents/GitHub/projection_screen_tv/easyToTV/frontend/src/App.vue")
-
-	time.Sleep(60 * time.Second)
-
+func TestWatchReplacement(t *testing.T) {
+	m, err := New文件监视模块()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.E停止()
+	go m.E开始()
+	file := filepath.Join(t.TempDir(), "event.js")
+	events := make(chan string, 4)
+	if err = m.E添加监视文件(file, func(s string) { events <- s }); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err = os.WriteFile(file+".tmp", []byte("hello"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.Rename(file+".tmp", file); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case name := <-events:
+			if name != file {
+				t.Fatal(name)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("no change event")
+		}
+	}
+	if err = m.E清空(); err != nil {
+		t.Fatal(err)
+	}
 }

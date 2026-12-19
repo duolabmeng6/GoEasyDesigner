@@ -1,121 +1,95 @@
 package mymodel
 
 import (
-	"fmt"
-	"github.com/fsnotify/fsnotify"
+	"errors"
+	"log"
+	"path/filepath"
 	"sync"
+
+	"github.com/fsnotify/fsnotify"
 )
 
-type E文件监视模块接口 interface {
-	开始() error
-	停止() error
-	清空() error
-	添加监视文件(文件路径 string, 处理函数 func(文件路径 string)) error
-	删除监视文件(文件路径 string) error
-}
-
+// Watch parent directories so atomic editor saves (rename over the file) work too.
 type E文件监视模块 struct {
 	watcher *fsnotify.Watcher
-	监视文件列表  map[string]func(文件路径 string)
-	mutex   sync.Mutex
+	mu      sync.Mutex
+	files   map[string]func(string)
+	dirs    map[string]int
 }
 
 func New文件监视模块() (*E文件监视模块, error) {
-	watcher, err := fsnotify.NewWatcher()
+	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
 	}
-
-	m := &E文件监视模块{
-		watcher: watcher,
-		监视文件列表:  make(map[string]func(文件路径 string)),
-	}
-
-	return m, nil
+	return &E文件监视模块{watcher: w, files: make(map[string]func(string)), dirs: make(map[string]int)}, nil
 }
 
 func (m *E文件监视模块) E开始() error {
-	done := make(chan bool)
-
-	go func() {
-		for {
-			select {
-			case event, ok := <-m.watcher.Events:
-				if !ok {
-					return
-				}
-				if event.Op&fsnotify.Write == fsnotify.Write {
-					m.mutex.Lock()
-					处理函数, 存在 := m.监视文件列表[event.Name]
-					m.mutex.Unlock()
-
-					if 存在 {
-						fmt.Println("文件被修改:", event.Name)
-						处理函数(event.Name)
-					}
-				}
-			case err, ok := <-m.watcher.Errors:
-				if !ok {
-					return
-				}
-				fmt.Println("错误:", err)
+	for {
+		select {
+		case e, ok := <-m.watcher.Events:
+			if !ok {
+				return nil
 			}
+			if e.Op&(fsnotify.Write|fsnotify.Create) == 0 {
+				continue
+			}
+			m.mu.Lock()
+			handle := m.files[e.Name]
+			m.mu.Unlock()
+			if handle != nil {
+				handle(e.Name)
+			}
+		case err, ok := <-m.watcher.Errors:
+			if !ok {
+				return nil
+			}
+			log.Print(err)
 		}
-	}()
-
-	//err := m.watcher.Add("/path/to/default/file.txt") // 可以添加默认监视的文件路径
-	//if err != nil {
-	//	return err
-	//}
-
-	<-done
-	return nil
+	}
 }
-
-func (m *E文件监视模块) E停止() error {
-	return m.watcher.Close()
-}
+func (m *E文件监视模块) E停止() error { return m.watcher.Close() }
 func (m *E文件监视模块) E清空() error {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
-
-	for 文件路径 := range m.监视文件列表 {
-		err := m.watcher.Remove(文件路径)
-		if err != nil {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var result error
+	for dir := range m.dirs {
+		result = errors.Join(result, m.watcher.Remove(dir))
+	}
+	clear(m.dirs)
+	clear(m.files)
+	return result
+}
+func (m *E文件监视模块) E添加监视文件(path string, fn func(string)) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	path = filepath.Clean(path)
+	dir := filepath.Dir(path)
+	if m.dirs[dir] == 0 {
+		if err := m.watcher.Add(dir); err != nil {
 			return err
 		}
 	}
-
-	m.监视文件列表 = make(map[string]func(文件路径 string))
+	if _, ok := m.files[path]; !ok {
+		m.dirs[dir]++
+	}
+	m.files[path] = fn
 	return nil
 }
-
-func (m *E文件监视模块) E添加监视文件(文件路径 string, 处理函数 func(文件路径 string)) error {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
-	//检查是否已经添加过
-	_, 存在 := m.监视文件列表[文件路径]
-	if 存在 {
+func (m *E文件监视模块) E删除监视文件(path string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	path = filepath.Clean(path)
+	if _, ok := m.files[path]; !ok {
 		return nil
 	}
-	err := m.watcher.Add(文件路径)
-	if err != nil {
-		return err
+	delete(m.files, path)
+	dir := filepath.Dir(path)
+	m.dirs[dir]--
+	if m.dirs[dir] > 0 {
+		return nil
 	}
-
-	m.监视文件列表[文件路径] = 处理函数
-	return nil
-}
-
-func (m *E文件监视模块) E删除监视文件(文件路径 string) error {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
-
-	err := m.watcher.Remove(文件路径)
-	if err != nil {
-		return err
-	}
-
-	delete(m.监视文件列表, 文件路径)
-	return nil
+	delete(m.dirs, dir)
+	return m.watcher.Remove(dir)
 }

@@ -13,7 +13,7 @@
 
 <script setup>
 import { getItemStyle } from "@/public";
-import { defineProps, ref } from "vue";
+import {  ref } from "vue";
 
 const props = defineProps(['item']);
 </script>

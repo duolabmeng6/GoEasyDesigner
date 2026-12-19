@@ -17,7 +17,7 @@
 
 </template>
 <script setup>
-import {ref, defineProps, defineEmits} from "vue";
+import {ref} from "vue";
 
 const emits = defineEmits(["添加事件被选择"]); // 声明接受的事件
 const props = defineProps(['item']);

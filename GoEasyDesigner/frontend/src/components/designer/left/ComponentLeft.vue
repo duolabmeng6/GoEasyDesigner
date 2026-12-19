@@ -1,7 +1,7 @@
 <script setup>
 import TreeSelectBox from "./TreeSelectBox.vue";
 import PropertyTable from "./PropertyTable.vue";
-import {defineProps} from "vue";
+
 const props = defineProps(['store']);
 
 </script>

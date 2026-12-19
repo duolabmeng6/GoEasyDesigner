@@ -61,7 +61,7 @@
 
 </template>
 <script setup>
-import {ref, defineProps, defineEmits, onMounted} from "vue";
+import {ref,   onMounted} from "vue";
 import {Delete} from "@element-plus/icons-vue";
 
 import {useAppStore} from '@/stores/appStore'

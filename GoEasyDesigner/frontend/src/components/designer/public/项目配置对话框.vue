@@ -5,6 +5,9 @@
   >
     <el-form label-position="top"
              label-width="200px">
+      <el-form-item label="双击跳转外部 IDE">
+        <el-switch v-model="store.代码编写模式" :active-value="2" :inactive-value="1"/>
+      </el-form-item>
       <el-form-item label="项目根目录">
         <el-input v-model="store.项目信息.项目根目录"/>
       </el-form-item>

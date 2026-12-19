@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import {defineProps, ref} from "vue";
+import {getCurrentInstance} from "vue";
 import {Icon} from '@iconify/vue';
 
 const {item} = defineProps(['item'])
@@ -24,9 +24,8 @@ import {
   WindowMaximise,
   WindowMinimise,
   WindowUnmaximise,
-  WindowFullscreen,
   WindowIsMaximised
-} from "../../../../../wailsjs/runtime";
+} from "@/desktop.js";
 // const [isMac, setIsMac] = ref(false); // 是否是 Mac 系统
 
 let instance = getCurrentInstance();

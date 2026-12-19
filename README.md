@@ -53,92 +53,54 @@ Thanks to a friend's server, you can now enjoy an online experience.
 
 International address: https://go-easy-designer.vercel.app
 
-[Download Window Running Project](https://github.com/duolabmeng6/wails-template-vue-go-easy), during online experience, design the interface in the browser and save. Two files will be downloaded: `design.json`, `__aux_code.js`. Make sure your browser allows downloading multiple files, and place the design files in the specified location.
+Enable multiple downloads. The browser exports `design.json`, `__aux_code.js` and, when you have code, `event.js`. Select the design and event files together to reopen. Back up existing code before placing exported files in your project's `frontend/src/win` directory.
 
 [Video Tutorial: 10 Minutes to Get Started](https://www.bilibili.com/video/BV1ou4y1r7WS)
 
 [Video Tutorial: 3 Minutes to Learn Custom Component Packaging](https://www.bilibili.com/video/BV1ar4y1f7Rq)
 
 # Environment Installation
-## Method 1
-### 1. Install Node.js Development Environment
 
-[Node.js Download Page](https://nodejs.org/) Version 18 or above
+The designer and its default window project use Go 1.27.5, Wails 3.1.0 and Vue 3.5.48. Install Node.js 26.15.1 and pnpm 12.30.1 for development. Compiled applications need the platform runtime libraries.
 
-Domestic mirror: `npm install -g cnpm --registry=http://registry.npmmirror.com`
+- On Debian or Ubuntu, install `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`. Install fonts covering the characters used by your app.
+- Windows needs the Microsoft Edge WebView2 Runtime.
+- macOS builds need the Xcode Command Line Tools.
 
-Install Vite: `npm install vite@latest`
-
-### 2. Install Go Language Development Environment
-
-[Go Language Download Page](https://golang.org/dl/) Any version
-
-Install Wails [Wails Framework Documentation](https://wails.io/zh-Hans/docs/gettingstarted/installation/)
-
-Domestic mirror execution: `go env -w GOPROXY=https://goproxy.cn,direct`
-
-```
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
+```sh
+npm install -g pnpm@12.30.1
+go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+wails3 version
 ```
 
-After successful installation, run the Wails command. If there is content output, it means successful installation.
-## Method 2: Windows Complete Running Environment Package Download
+Add the Go binary directory to PATH. Build and run the designer from the repository root.
 
-[Xiaofeiji Cloud Disk Download Address, No Login Required](https://share.feijipan.com/s/4wU6lASg)
-
-Download `GoEasyDesigner.2023.12.6.Including Running Environment.zip` and unzip.
-
-`env_soft.
-
-7z` Running environment package includes `go` and `node`. Unzip and find `One-Click Environment Configuration.exe`, run as administrator.
-
-If installation is successful, you can directly open `GoEasyDesigner.exe`.
-
-If not configured successfully, add environment variables to the system's `PATH`. After adding, run `One-Click Environment Configuration.exe`.
-
+```sh
+cd GoEasyDesigner
+wails3 build
+wails3 task run
 ```
-C:\GoEasyDesigner\env_soft\go1.21.4\bin
-C:\GoEasyDesigner\env_soft\go1.21.4\AppData\bin
-C:\GoEasyDesigner\env_soft\node-v20.9.0-win-x64
-```
-
-`go-easy-demo` folder is a sample project.
-
-Open `go-easy-demo\frontend\src\win\design.json` with Window Designer to design the interface or run and compile the project.
-
-Open the `go-easy-demo` folder with Goland IDE to start coding.
 
 # Project Creation
 
-## Create Window Running Project
-This project is for window running, your code will also be written here.
+1. Choose NewProject in the desktop client, select the built-in Wails 3 template and enter a new directory. The template ships with the designer. The first build downloads Go and frontend dependencies.
+2. Drag a Button to the window and double-click it. Add the line below inside the generated handler.
+3. Press Ctrl+S or ⌘S, reopen `frontend/src/win/design.json` and double-click the button to check the code.
+4. Use Run and Stop to test the application. Use Compile to create `build/bin/Window` or `build/bin/Window.exe` in the project. Start the binary directly and click the button.
 
-Create a project:
-
-```
-wails init -n "go-easy-demo" -t https://github.com/duolabmeng6/wails-template-vue-go-easy
-```
-
-Run window:
-
-```
-cd go-easy-demo
-wails dev
+```js
+await Dialogs.Info({Title: '提示', Message: '祖国 你好'})
 ```
 
-Compile into executable file:
+The template imports Dialogs from `@wailsio/runtime` in `event.js`. Keep the event insertion marker. Saving regenerates `__aux_code.js`. You can also use `wails3 dev` and `wails3 build` in the generated project. Preview shows the layout. Run the project to exercise native events.
 
-```
-cd go-easy-demo
-wails build
-```
+## Run the built-in example
 
-Front-end only debugging:
+Select the HelloWindow example in New Project, or run `wails3 task demo` in the directory with `go.mod`. Open `build/HelloWindow/frontend/src/win/design.json` and double-click the button to inspect its event. Run the project. Each click updates the counter, reads the time from a Go service and opens a native greeting dialog.
 
-```
-cd go-easy-demo/frontend
-npm run dev
-```
+Desktop projects use Wails 3. Electron projects can use their root npm scripts. Existing design files can still be opened. To move a design into a new window project, reuse `design.json` and port any custom Go and JavaScript bindings manually. Run only trusted projects.
+
+See the [repository conventions](CONTRIBUTING.md) and [platform verification notes](GoEasyDesigner/VERIFICATION.md).
 
 # Usage Instructions
 
@@ -149,7 +111,7 @@ Download the latest version: https://github.com/duolabmeng6/GoEasyDesigner/relea
 Interface design file location:
 
 ```
-go-easy-demo/frontend/src/win/design.json
+build/HelloWindow/frontend/src/win/design.json
 ```
 
 ### Webstorm IDE Code Jump Plugin
@@ -173,36 +135,11 @@ For subsequent use, open `design.json` in the editor, right-click and select `Op
 JS code uses Webstorm IDE. Most coding should be done in JS. Use Go code only if JS cannot achieve the desired functionality.
 Go code is written in Goland IDE, typically in app.go.
 
-### For Window Designer Development
+### Developing the designer
 
-For debugging in the IDE, you need the following configuration:
+From the nested `GoEasyDesigner` directory, run `wails3 dev` to watch sources or `pnpm --dir frontend run dev` for browser development. Build the frontend before running Go tests. An IDE plugin can launch the executable with `文件路径=/path/to/design.json port=8080`. The built-in editor is the default. External IDE navigation is optional.
 
-Build package `changeme`.
-
-Working directory `/Users/ll/Documents/GitHub/GoEasyDesigner/GoEasyDesigner` change to your path.
-
-Environment variable `CGO_LDFLAGS=-framework UniformTypeIdentifiers` is needed for macOS, not for Windows.
-
-Go tool arguments `-tags dev -gcflags "all=-N -l"`.
-
-Program arguments (optional) `File Path=/Users/ll/Documents/GitHub/GoEasyDesigner/go-easy-demo/frontend/src/win/design.json port=8080` This is to work with the IDE plugin, where port is the plugin's port.
-
-Now you can debug with breakpoints in app.go.
-
-#### go-easy-demo is a template project
-
-Interface data location:
-
-```
-go-easy-demo/frontend/src/win/design.json
-```
-
-Run to see the effects:
-
-```
-cd go-easy-demo
-wails dev
-```
+[Build guide](GoEasyDesigner/build/README.md) · [Testing and platform verification](GoEasyDesigner/VERIFICATION.md)
 
 # Window Designer Development Cases
 

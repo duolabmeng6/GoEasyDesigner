@@ -1,35 +1,25 @@
-# Build Directory
+# Desktop builds
 
-The build directory is used to house all the build files and assets for your application. 
+Use Go 1.27.5, Node.js 26.15.1, pnpm 12.30.1 and Wails 3.1.0. Run commands in the directory with `go.mod`. Linux uses GTK 3 and WebKitGTK 4.1. Install `libgtk-3-dev` and `libwebkit2gtk-4.1-dev` on Debian or Ubuntu.
 
-The structure is:
+```sh
+go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+wails3 build
+wails3 task run
+```
 
-* bin - Output directory
-* darwin - macOS specific files
-* windows - Windows specific files
+`wails3 dev` follows `build/config.yml`. It rebuilds the bundled frontend and restarts the app on source changes. The frontend-only Vite server is independent. The Taskfile uses `pnpm install --frozen-lockfile` before building. A manual `go build` or `go test` also needs `frontend/dist` for embedding.
 
-## Mac
+## Release packages
 
-The `darwin` directory holds files specific to Mac builds.
-These may be customised and used as part of the build. To return these files to the default state, simply delete them
-and
-build with `wails build`.
+From a native platform shell with Bash and the frontend built, run `bash build/package.sh v0.0.1`. Replace the example version with the release tag. The script sets the Go version variable in `mymodel` and writes to `build/bin`.
 
-The directory contains the following files:
+| Host | Package |
+| --- | --- |
+| Linux | GoEasyDesigner executable linked with GTK 3 and WebKitGTK 4.1 |
+| Windows | GoEasyDesigner.exe with the manifest and icon from build/windows. Requires the WebView2 runtime |
+| macOS | GoEasyDesigner.app, GoEasyDesigner_MacOS.zip and a versioned disk image. The ad hoc signature is for local use. Developer ID signing and notarization are separate steps |
 
-- `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
-- `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
+The Desktop builds workflow runs the platform matrix, tests and packaging. The release workflow reuses the matrix for matching pushes and manual dispatches. The latest commit message must contain `发布`. CI-created artifacts require verification on their target operating systems. No release is needed for local tests.
 
-## Windows
-
-The `windows` directory contains the manifest and rc files used when building with `wails build`.
-These may be customised for your application. To return these files to the default state, simply delete them and
-build with `wails build`.
-
-- `icon.ico` - The icon used for the application. This is used when building using `wails build`. If you wish to
-  use a different icon, simply replace this file with your own. If it is missing, a new `icon.ico` file
-  will be created using the `appicon.png` file in the build directory.
-- `installer/*` - The files used to create the Windows installer. These are used when building using `wails build`.
-- `info.json` - Application details used for Windows builds. The data here will be used by the Windows installer,
-  as well as the application itself (right click the exe -> properties -> details)
-- `wails.exe.manifest` - The main application manifest file.
+See [migration and acceptance notes](../VERIFICATION.md) for the browser export and Linux desktop test.

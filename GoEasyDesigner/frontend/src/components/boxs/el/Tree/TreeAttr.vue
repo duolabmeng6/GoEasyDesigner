@@ -42,7 +42,7 @@
 
 </template>
 <script setup>
-import {defineEmits, defineProps, ref} from "vue";
+import {  ref} from "vue";
 
 import {useAppStore} from '@/stores/appStore'
 import {ElMessage} from "element-plus";

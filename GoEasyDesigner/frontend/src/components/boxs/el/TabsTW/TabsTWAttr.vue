@@ -70,7 +70,7 @@
 
 </template>
 <script setup>
-import {defineEmits, defineProps, ref} from "vue";
+import {  ref} from "vue";
 import {Delete, Plus} from "@element-plus/icons-vue";
 import IconSelector from '@/components/common/IconSelector.vue'
 

@@ -38,23 +38,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       - name: Setup Pages
-        uses: actions/configure-pages@v3
-      - uses: actions/cache@v3
+        uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v6
         with:
-          path: |
-            /home/runner/.npm
-          key: ${{ runner.os }}-js-${{ hashFiles('**/package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-js-
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - run: npm install -g pnpm@12.30.1
       - name: install
         run: |
           cd GoEasyDesigner/frontend/src
-          ./update_github_latest_releases.sh          
+          bash update_github_latest_releases.sh
           cd ../
-          npm i
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm run build
 
       - name: Build with Jekyll
         uses: actions/jekyll-build-pages@v1
@@ -62,7 +60,7 @@ jobs:
           source: ./GoEasyDesigner/frontend/dist
           destination: ./_site
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v2
+        uses: actions/upload-pages-artifact@v3
       - name: Deploy file
         uses: wlixcc/SFTP-Deploy-Action@v1.2.4
         with:
@@ -84,4 +82,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v2
+        uses: actions/deploy-pages@v4

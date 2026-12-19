@@ -1,0 +1,26 @@
+version: '3'
+
+vars:
+  BIN: 'build/bin/Window{{if eq OS "windows"}}.exe{{end}}'
+
+tasks:
+  frontend:
+    dir: frontend
+    sources:
+      - 'src/**/*'
+      - 'public/**/*'
+      - index.html
+      - package.json
+      - pnpm-lock.yaml
+      - vite.config.js
+    generates: [dist/index.html]
+    cmds:
+      - pnpm install --frozen-lockfile
+      - pnpm run build
+  build:
+    cmds:
+      - task: frontend
+      - go build -tags "{{if eq OS "linux"}}gtk3,{{end}}production{{if .EXTRA_TAGS}},{{.EXTRA_TAGS}}{{end}}" -ldflags "{{if eq OS "windows"}}-H windowsgui{{end}}" -o "{{.BIN}}" .
+  run:
+    cmds:
+      - '"./{{.BIN}}"'

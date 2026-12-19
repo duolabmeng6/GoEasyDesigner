@@ -13,10 +13,10 @@
         ></t-select>
 
       </el-form-item>
-      <el-form-item label="模板项目地址">
+      <el-form-item v-if="!['wails3', 'hello'].includes(项目URL)" label="模板项目地址">
         <el-input v-model="项目URL"/>
       </el-form-item>
-      <el-form-item label="GitHub镜像加速">
+      <el-form-item v-if="项目URL.startsWith('https://')" label="GitHub镜像加速">
         <t-select
             v-model="GitHub镜像加速"
             :options="options2"
@@ -45,23 +45,22 @@
   </el-dialog>
 </template>
 
-<script setup lang="jsx">
-import {defineEmits, onMounted, ref, watch} from "vue";
+<script setup>
+import { onMounted, ref, watch} from "vue";
 import {useAppStore} from "@/stores/appStore";
-import * as goFc from "@/../wailsjs/go/main/App";
+import * as desktop from "@/desktop.js";
 import {ElMessage} from "element-plus";
 import {appAction} from "@/action/app";
 
 const store = useAppStore();
 const emits = defineEmits(["创建项目", "关闭"]);
 
-const options = [
-  {label: '示例项目', value: "https://github.com/duolabmeng6/wails-template-vue-go-easy"},
-  {label: 'electron示例项目', value: "https://github.com/duolabmeng6/electron-template-easy-desinger"},
-  {label: '投屏软件示例项目', value: "https://github.com/duolabmeng6/projection_screen_tv"},
-  {label: 'ollama管理面板示例项目', value: "https://github.com/duolabmeng6/ollama_ui"},
-  {label: '自定义远程Github项目', value: ""},
-];
+const options = ref([
+  {label: "内置窗口项目 (Wails 3)", value: "wails3"},
+  {label: '你好，窗口示例 (Wails 3)', value: 'hello'},
+  {label: 'Electron 示例项目', value: "https://github.com/duolabmeng6/electron-template-easy-desinger"},
+  {label: '自定义 GitHub 项目或 ZIP 文件', value: ""},
+]);
 
 const options2 = [
   {label: '不需要', value: ""},
@@ -69,93 +68,67 @@ const options2 = [
 ];
 
 
-const 项目URL = ref(options[0].value);
+const 项目URL = ref(options.value[0].value);
 let 当前项目目录 = ref("");
 let 项目目录 = ref("");
-let 项目名称 = ref("myporject");
+let 项目名称 = ref("myproject");
 let GitHub镜像加速 = ref("");
 
 onMounted(async () => {
-  项目目录.value = await goFc.E取当前目录();
-  console.log("项目目录", 项目目录.value)
-  let files = await goFc.E搜索文件(项目目录.value + "/TemplateProject", ".zip")
-  // C:\eview\v2\GoEasyDesigner\TemplateProject
-//加入到options
-  console.log("搜索文件", files, 项目目录.value + "/TemplateProject")
-  if (files) {
-    for (let i = 0; i < files.length; i++) {
-      let label = files[i]
-      //获取文件名
-      let index = label.lastIndexOf("/");
-      label = label.substring(index + 1, label.length);
-      //删除.zip
-      label = "本地项目-" + label.replace(".zip", "")
-
-      options.push({label: label, value: files[i]})
-    }
+  if (!desktop.isDesktop) return
+  项目目录.value = await desktop.E取当前目录();
+  const files = await desktop.E搜索文件(项目目录.value + '/TemplateProject', '.zip')
+  for (const path of files || []) {
+    const name = path.replaceAll('\\', '/').split('/').pop().replace(/\.zip$/i, '')
+    options.value.push({label: '本地项目-' + name, value: path})
   }
+})
 
-
-});
-
-// 我需要项目名称修改了以后 项目目录 为 项目目录/项目名称
-watch(项目名称, (newName, oldName) => {
-  当前项目目录.value = 项目目录.value + '/' + 项目名称.value;
-});
-
-watch(项目目录, (newName, oldName) => {
-  当前项目目录.value = 项目目录.value + '/' + 项目名称.value;
-});
-
+watch([项目名称, 项目目录], ([name, dir]) => {
+  当前项目目录.value = dir + '/' + name
+})
 
 const 选择目录 = async () => {
-  const result = await goFc.E打开选择文件夹对话框();
-  console.log("选择目录", result)
+  const result = await desktop.E打开选择文件夹对话框();
   if (result !== "") {
     项目目录.value = result;
   }
 };
 
 async function 创建项目事件() {
-  console.log("项目url", 项目URL.value)
-  console.log("项目目录", 当前项目目录.value)
-  console.log("项目名称", 项目名称.value)
-  if (await goFc.E文件是否存在(当前项目目录.value)) {
-    //弹出饿了么信息框 提示创建失败
+  if (!项目名称.value.trim() || /[\\/]/.test(项目名称.value) || !项目URL.value) {
+    return ElMessage.error("请填写有效的项目名和模板")
+  }
+  if (await desktop.E文件是否存在(当前项目目录.value)) {
     ElMessage({
       message: '项目目录已经存在',
       type: 'error',
     });
     return
   }
-  //检查 项目url是否包含https://
   let pjurl = 项目URL.value
-  if (项目URL.value.indexOf("https://") !== -1) {
+  if (项目URL.value.startsWith("https://")) {
     pjurl = GitHub镜像加速.value + 项目URL.value
   }
 
-  let ret = await goFc.E下载github项目(pjurl, 当前项目目录.value)
-  if (ret === 'success') {
-    emits('关闭')
-  } else {
-    //弹出饿了么信息框 提示创建失败
+  let ret = await desktop.E下载github项目(pjurl, 当前项目目录.value)
+  if (ret !== 'success') {
     ElMessage({
       message: '项目创建失败' + ret,
       type: 'error',
     });
+    return
   }
   // 搜索 design.json 文件
-  let files = await goFc.E搜索文件(当前项目目录.value, "design.json")
+  let files = await desktop.E搜索文件(当前项目目录.value, "design.json")
   if (files.length === 0) {
-    //弹出饿了么信息框 提示创建失败
     ElMessage({
       message: '项目目录下没有找到design.json文件',
       type: 'error',
     });
     return
   }
-  console.log("搜索文件", files)
-  appAction._打开文件加载界面(files[0])
+  await appAction._打开文件加载界面(files[0])
   emits('关闭')
 
 }

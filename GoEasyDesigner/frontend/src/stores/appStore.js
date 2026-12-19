@@ -1,16 +1,14 @@
 import {ref} from 'vue'
 import {defineStore} from 'pinia'
-import {WindowGetSize} from "../../wailsjs/runtime";
-import {E发送跳转代码到ide, E发送跳转代码到ide_命令行方式, E文件枚举} from "../../wailsjs/go/main/App";
+import {isDesktop, WindowMinimise, E发送跳转代码到ide, E发送跳转代码到ide_命令行方式, E文件枚举} from "@/desktop.js";
 import {生成提示辅助代码} from "@/提示语法生成器.js";
 import {窗口事件代码模板} from "@/编辑器/窗口事件代码模板.js";
 import {ElMessage} from "element-plus";
-import {InsertCode} from "@/public.js";
+import {ensureEventHandler, eventName} from '@/core/events.js'
 import {appAction} from '@/action/app.js';
 import {HistoryManagerLiving} from '@/stores/HistoryManager.js';
 import {useI18n} from "vue-i18n";
 import i18n from "../i18n";
-import * as systemFc from "@/../wailsjs/runtime";
 
 // 写一个延迟函数 async/await的
 function delay(ms) {
@@ -73,166 +71,79 @@ export const useAppStore = defineStore('AppStore', {
             版本号: "",//github的文件信息
             是否为window系统: true,//github的文件信息
             HistoryManager: HistoryManagerLiving,
-            putPosition: {},
+            putPosition: () => {},
             rightClickMenus: ref({}),
         }
     },
 
     actions: {
-        添加事件被选择: async function (事件名称, 函数名称, item, extData) {
-            let dthis = this;
-            if (this.代码编辑器.内容 == "") {
-                this.代码编辑器.内容 = 窗口事件代码模板
-            }
-            let rawName = item[`event_${事件名称}`]
-            if (rawName != undefined) {
-                this.跳转代码(rawName)
+        async 添加事件被选择(event, item) {
+            const key = 'event_' + event.value
+            const chinese = i18n.global.locale.value === '简体中文'
+            const name = item[key] || eventName(item, event, chinese)
+            const editor = this.代码编辑器
+            const args = event.ext_data?.replaceAll('{事件名称}', item.name + event.value)
+            let handler
+            try {
+                handler = ensureEventHandler(editor.内容 || 窗口事件代码模板, name, args)
+            } catch (error) {
+                ElMessage.error('无法插入事件，' + error.message)
                 return
             }
-
-            let code = `item.event_${事件名称} = "${函数名称}"`
-            eval(code)
-            let ncode = '';
-            if (extData == undefined) {
-                ncode = `
-    c.${函数名称} = async function () {
-        console.log("${函数名称}")
-        
-    }
-`;
-            } else {
-                ncode = `
-    c.${函数名称} = async function ` + extData + ` {
-        console.log("${函数名称}")
-        
-    }
-`;
-            }
-
-            ncode = ncode.replace(/{事件名称}/g, item.name + 事件名称)
-            console.log(ncode)
-
-            if (this.项目信息.窗口事件文件路径 == "") {
-                ElMessage({
-                    message: "当前无法自动保存代码请注意...",
-                    type: 'success',
-                    duration: 3000, // 设置显示时间为5秒，单位为毫秒
-                });
-                this.代码编辑器.内容 = InsertCode(this.代码编辑器.内容, ncode)
-                this.选择夹_中间现行选中项 = "1"
-                this.putPosition(ncode)
-
-
-                return;
-            }
-            //读入 窗口事件 文件内容
-            dthis.代码编辑器.内容 = InsertCode(this.代码编辑器.内容, ncode)
-            dthis.选择夹_中间现行选中项 = "1"
-            this.putPosition(ncode)
-            await appAction.保存设计文件()
-
-
-            rawName = item[`event_${事件名称}`]
-            this.跳转代码(rawName)
-
+            const changed = handler.inserted || item[key] !== name
+            item[key] = name
+            editor.内容 = handler.code
+            this.选择夹_中间现行选中项 = '1'
+            this.putPosition(handler.offset, handler.inserted)
+            if (!this.项目信息.窗口事件文件路径) return
+            if (changed && !await appAction.保存设计文件()) return
+            if (this.代码编写模式 === 2) await this.跳转代码(handler)
         },
-        跳转代码: async function (函数名称) {
-            let dthis = this;
-            let 跳转位置 = this.代码编辑器.内容.indexOf(函数名称)
-            if (跳转位置 != -1) {
-                if (this.项目信息.窗口事件文件路径 == "") {
-                    this.选择夹_中间现行选中项 = "1"
-                    this.putPosition(函数名称)
-                    return
-                }
-                this.选择夹_中间现行选中项 = "1"
-                this.putPosition(函数名称)
-                let ret;
-
-                //已存在事件
-                if(this.项目信息.命令行方式跳转至IDE){
-                    ret = await E发送跳转代码到ide_命令行方式(
-                        this.项目信息.选择的IDE,
-                        this.项目信息.窗口事件文件路径,
-                        函数名称
-                    )
-                    return
-                }
-
-                //循环2次
-                for (let i = 0; i < 2; i++) {
-                    ret = await E发送跳转代码到ide(
-                        this.项目信息.IDE插件地址,
-                        this.项目信息.窗口事件文件路径,
-                        跳转位置
-                    )
-                    console.log("跳转位置", 跳转位置, ret)
-                    if (ret) {
-                        if (dthis.项目信息.双击事件成功后最小化窗口) {
-                            systemFc.WindowMinimise()
-                        }
-                        return
-                    }
-
-                    await delay(300)
-
-                }
-
-
+        async 跳转代码({target, offset}) {
+            const info = this.项目信息
+            if (info.命令行方式跳转至IDE) {
+                const opened = await E发送跳转代码到ide_命令行方式(
+                    info.选择的IDE, info.窗口事件文件路径, target
+                )
+                if (!opened) ElMessage.warning('无法启动指定的 IDE')
                 return
             }
-        },
-        组件双击事件(组件数据) {
-            // console.log(this.全局_事件名称列表,this.全局_事件名称列表[1].value)
-            let 事件名称 = this.全局_事件名称列表[0].value
-            let ext_data = this.全局_事件名称列表[0].ext_data
-            let nowSelectItem = this.全局_事件名称列表[0]
-            let 函数名称;
-            if (i18n.global.locale.value === "简体中文") {
-                函数名称 = 组件数据.name + nowSelectItem.label
-            } else {
-                let 新事件名称 = nowSelectItem.value.toLowerCase().replace(/\b(\w)|\s(\w)/g, function (m) {
-                    return m.toUpperCase();
-                });
-                函数名称 = 组件数据.name + 新事件名称
+            for (let attempt = 0; attempt < 2; attempt++) {
+                if (await E发送跳转代码到ide(info.IDE插件地址, info.窗口事件文件路径, offset)) {
+                    if (info.双击事件成功后最小化窗口) WindowMinimise()
+                    return
+                }
+                if (!attempt) await delay(300)
             }
-
-            this.添加事件被选择(事件名称, 函数名称, 组件数据, ext_data)
-
-            let dthis;
-            dthis = this
-            生成提示辅助代码(this.list, function (res) {
-                console.log("提示辅助代码", res)
-                dthis.keywordMappings = res
+            ElMessage.warning('无法连接 IDE 插件')
+        },
+        组件双击事件(item) {
+            const event = this.全局_事件名称列表?.[0]
+            if (!event) return
+            this.添加事件被选择(event, item)
+            生成提示辅助代码(this.list).then(result => {
+                this.keywordMappings = result
             })
-
         },
         init() {
-            let dthis = this
             const {t} = useI18n() // 解构出t方法
 
             this.运行按钮文本 = t("app.run");
             this.编译按钮文本 = t("app.compile");
-            try {
-                WindowGetSize().then(function (size) {
-                })
-                dthis.客户端模式 = true
-            } catch (e) {
-                dthis.客户端模式 = false
-            }
+            this.客户端模式 = isDesktop
             console.log("当前客户端模式", this.客户端模式)
         },
         项目管理刷新() {
-            if (this.项目信息.项目管理目录 == "" && this.项目信息.项目管理目录 == undefined) {
+            if (!this.客户端模式 || !this.项目信息.项目管理目录) {
                 return
             }
             let dthis;
             dthis = this
             E文件枚举(this.项目信息.项目管理目录).then((res) => {
-                console.log(res)
+                dthis.项目文件列表 = []
                 res.forEach((v, i) => {
                     //获取文件名
-                    let 文件名 = v.split("/")
+                    let 文件名 = v.replaceAll('\\', '/').split('/')
                     文件名 = 文件名[文件名.length - 1]
 
                     dthis.项目文件列表.push({

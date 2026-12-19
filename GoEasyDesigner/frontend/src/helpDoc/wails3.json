@@ -1,0 +1,9 @@
+[
+  {"label": "Dialogs.Info", "help": "await Dialogs.Info({Title: '提示', Message: '祖国 你好'})", "doc": "显示原生消息框"},
+  {"label": "Dialogs.OpenFile", "help": "await Dialogs.OpenFile({Title: '打开文件'})", "doc": "选择文件"},
+  {"label": "Call.ByName", "help": "await Call.ByName('main.App.Greet', '世界')", "doc": "调用窗口项目中已注册的 Go 服务"},
+  {"label": "Events.On", "help": "Events.On('message', event => console.log(event.data))", "doc": "接收事件，返回用于取消监听的函数"},
+  {"label": "Events.Emit", "help": "await Events.Emit('message', '你好')", "doc": "发送事件"},
+  {"label": "Window.SetTitle", "help": "await Window.SetTitle('我的窗口')", "doc": "更改当前窗口标题"},
+  {"label": "Window.Minimise", "help": "await Window.Minimise()", "doc": "最小化当前窗口"}
+]

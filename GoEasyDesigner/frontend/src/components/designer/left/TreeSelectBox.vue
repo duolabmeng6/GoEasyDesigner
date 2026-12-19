@@ -11,7 +11,7 @@
 
 </template>
 <script setup>
-import {defineProps} from "vue";
+
 const props = defineProps(['store']);
 function 组件树选中(data) {
   props.store.当前拖拽组件数据 = props.store.组件通过id查找结构(data.id)

@@ -154,7 +154,7 @@
 </template>
 
 <script setup>
-import {defineProps, onMounted, ref, watch} from "vue";
+import { onMounted, ref, watch} from "vue";
 import {useAppStore} from '@/stores/appStore'
 
 const props = defineProps(['item']);

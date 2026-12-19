@@ -4,9 +4,9 @@
       :style="getItemStyleShape(item)"
   >
     <div
-        v-show="item.visible || item.visible"
+        v-show="item.visible !== false"
         :id="item.name"
-        :class="{ 'disabled': item.disable || item.disable }"
+        :class="{ 'disabled': item.disable }"
         :style="{
               overflowY: item.overflowY || 'visible',
               overflowX: item.overflowX || 'visible'
@@ -18,7 +18,7 @@
                    :item="subItem"/>
       </template>
 
-      <template v-if="item.componentName=='elContainer'">
+      <template v-else-if="item.componentName=='elContainer'">
         <template v-if="item.childComponents.length === 0">
           <div style="width: 100%;
                        background: rgba(10,19,37,.05);
@@ -44,7 +44,7 @@
 </template>
 
 <script setup>
-import {defineProps} from 'vue';
+
 import {useAppStore} from '@/stores/appStore'
 import {getItemStyle2, getItemStyleShape} from "@/public";
 const {item} = defineProps(['item']);

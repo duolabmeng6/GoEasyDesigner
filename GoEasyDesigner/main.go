@@ -1,51 +1,47 @@
 package main
 
 import (
-	"changeme/mymodel"
 	"embed"
-	"fmt"
+	"log"
 	"os"
 	"strings"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/duolabmeng6/GoEasyDesigner/GoEasyDesigner/mymodel"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	//获取传入的命令行参数
-	args := os.Args
-	// Create an instance of the app structure
-	app := NewApp()
-	if len(args) > 2 {
-		设计文件路径 := args[1]
-		插件端口号 := args[2]
-		app.S设计文件路径 = strings.Replace(设计文件路径, "文件路径=", "", 1)
-		app.IDE插件端口号 = strings.Replace(插件端口号, "port=", "", 1)
-		fmt.Println("设计文件路径", 设计文件路径)
-		fmt.Println("插件端口号", 插件端口号)
+	if len(os.Args) == 3 && os.Args[1] == "--create-demo" {
+		if err := createWindowProject(os.Args[2], "hello"); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
-
-	version := mymodel.Version
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:  "GoEasyDesigner 窗口设计师 " + version,
-		Width:  1280,
-		Height: 768,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
-		},
-		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 1},
-		OnStartup:        app.startup,
-		Bind: []interface{}{
-			app,
-		},
-	})
-
+	service, err := NewApp()
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatal(err)
+	}
+	if len(os.Args) > 1 {
+		service.S设计文件路径 = strings.TrimPrefix(os.Args[1], "文件路径=")
+	}
+	if len(os.Args) > 2 {
+		service.IDE插件端口号 = strings.TrimPrefix(os.Args[2], "port=")
+	}
+	app := application.New(application.Options{
+		Name:       "GoEasyDesigner",
+		Services:   []application.Service{application.NewService(service)},
+		Assets:     application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
+		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown: service.close,
+	})
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "GoEasyDesigner 窗口设计师 " + mymodel.Version,
+		Width: 1280, Height: 768, URL: "/",
+	})
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
 	}
 }

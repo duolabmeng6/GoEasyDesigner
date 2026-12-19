@@ -15,7 +15,7 @@
 <script setup>
 import {getItemStyle} from "@/public";
 
-import {defineEmits, defineProps} from "vue";
+
 
 const {item} = defineProps(['item'])
 console.log("自定义组件数据", item);

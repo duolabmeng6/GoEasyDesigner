@@ -27,9 +27,9 @@
 
   >
     <div
-        v-show="item.visible || item.visible"
+        v-show="item.visible !== false"
         :id="item.name"
-        :class="{ 'disabled': item.disable || item.disable }"
+        :class="{ 'disabled': item.disable }"
         :data-id="item.data_id ? item.data_id : (item.data_id = generateUniqueId())"
         :style="{
               overflowY: item.overflowY || 'visible',
@@ -44,7 +44,7 @@
         @dragstart.stop="拖拽开始($event,item)"
         @dragover.prevent="拖拽进入($event,item)"
         @dragleave.prevent="拖拽离开($event,item)"
-        @drop.stop="拖拽放下($event,item)"
+        @drop.prevent.stop="拖拽放下($event,item)"
         @click.stop="鼠标按下($event,item)"
     >
 
@@ -53,7 +53,7 @@
                    :item="subItem"/>
       </template>
 
-      <template v-if="item.componentName=='elContainer'">
+      <template v-else-if="item.componentName=='elContainer'">
         <template v-if="item.childComponents.length === 0">
           <div style="width: 100%;
                        background: rgba(10,19,37,.05);
@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import {defineProps, nextTick, watch,onBeforeUnmount} from 'vue';
+import {ref, nextTick, watch, onBeforeUnmount} from 'vue';
 import {useAppStore} from '@/stores/appStore'
 import Shape from "@/components/Shape.vue";
 import {getItemStyle2, getItemStyleShape} from "@/public";
@@ -176,6 +176,7 @@ function 拖拽开始(event, v) {
   console.log("拖拽开始", v)
   store.当前拖拽组件数据 = v
   //修改鼠标为拖动状态
+  event.dataTransfer.setData('text/plain', v.name)
   event.dataTransfer.effectAllowed = "move";
 
   // 获取当前鼠标相对于当前元素的相对位置
@@ -546,7 +547,7 @@ function handleKeyDown(event) {
   position: relative;
   width: 100%;
   height: 100%;
-//overflow: hidden;
+
 
 }
 

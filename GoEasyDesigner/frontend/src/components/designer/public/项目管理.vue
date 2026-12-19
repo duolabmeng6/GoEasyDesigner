@@ -1,42 +1,25 @@
 <template>
-  <el-tree :data="store.项目文件列表" @node-click="handleNodeClick"/>
+  <el-tree :data="store.项目文件列表" @node-click="openFile"/>
 </template>
 
 <script setup>
-import {onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
-import {E文件枚举, E保存件对话框, E创建函数, E打开文件对话框, E读入文件} from "../../../../wailsjs/go/main/App";
+import {useAppStore} from '@/stores/appStore'
+import {appAction} from '@/action/app'
+import {ElMessage} from 'element-plus'
 
-import {useAppStore} from "@/stores/appStore";
-import {ElMessage} from "element-plus";
 const store = useAppStore()
 
-const handleNodeClick = (data) => {
-  //这里暂时不处理
-  return
-  store.代码编辑器.路径 = data.path
-  E读入文件(data.path ).then((res) => {
-    console.log(res)
-    store.代码编辑器.内容 = res
-    store.选择夹_中间现行选中项= "1"
-  })
-}
-store.项目文件列表 = [
-  {
-    label: 'Level one 1',
-  },
-  {
-    label: 'Level one 1',
-  },
-  {
-    label: 'Level one 1',
-  },
-]
-onMounted(() => {
-  store.项目文件列表 = []
-  if(store.客户端模式 == false){
-    return
+function openFile(file) {
+  if (file.label === 'event.js') {
+    store.选择夹_中间现行选中项 = '1'
+  } else if (file.label === 'design.json') {
+    if (file.path.replaceAll('\\', '/') === store.项目信息.设计文件路径.replaceAll('\\', '/')) {
+      store.选择夹_中间现行选中项 = '0'
+    } else {
+      appAction._打开文件加载界面(file.path)
+    }
+  } else {
+    ElMessage.info(file.label === '__aux_code.js' ? '保存设计时自动生成辅助代码' : file.path)
   }
-
-})
-
+}
 </script>

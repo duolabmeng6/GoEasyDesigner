@@ -1,6 +1,10 @@
 
 class HistoryManager {
     constructor() {
+        this.clear()
+    }
+
+    clear() {
         this.historicalRecord = [];
         this.currentPosition = -1;
     }

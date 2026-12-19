@@ -53,9 +53,6 @@
 
 
 <style>
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 
 .active {
   background-color: rgb(238, 238, 238);

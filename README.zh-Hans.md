@@ -62,91 +62,54 @@
 
 国外地址: https://go-easy-designer.vercel.app
 
-[下载窗口运行项目](https://github.com/duolabmeng6/wails-template-vue-go-easy),在线体验时在浏览器中画好界面保存,会下载2个文件 `design.json`,`__aux_code.js` 注意你的浏览器允许下载多个文件的权限,将设计文件放到指定位置即可.
+浏览器保存时会下载 `design.json` 和 `__aux_code.js`，有事件代码时还会下载 `event.js`。请允许多文件下载。重新打开时同时选择设计与事件文件。将导出的文件放进相应项目的 `frontend/src/win` 目录后可用桌面端编译。覆盖已有事件代码前请先备份。
 
 [视频教程10分钟了入门](https://www.bilibili.com/video/BV1ou4y1r7WS)
 
 [视频教程3分钟学会自定义组件封装](https://www.bilibili.com/video/BV1ar4y1f7Rq)
 
-# 环境安装 
-## 方式1
-### 1.安装 node js语言开发环境
+# 环境安装
 
-[node语言下载页面](https://nodejs.org/) 版本18以上
+设计器和新建的窗口项目使用 Go 1.27.5、Wails 3.1.0 和 Vue 3.5.48。开发或编译需要 Node.js 26.15.1 和 pnpm 12.30.1。运行编译后的窗口程序只需要对应平台的运行库。
 
-国内镜像 `npm install -g cnpm --registry=http://registry.npmmirror.com`
+- Linux 使用 GTK 3 和 WebKitGTK 4.1。Debian 或 Ubuntu 可安装 `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`。中文界面需有中文字体。
+- Windows 需要 Microsoft Edge WebView2 Runtime。
+- macOS 开发需要 Xcode Command Line Tools。
 
-安装vite `npm install vite@latest`
-
-### 2.安装 go 语言开发环境
-
-[go语言下载页面](https://golang.org/dl/) 版本任意
-
-安装 wails [wails框架文档](https://wails.io/zh-Hans/docs/gettingstarted/installation/)
-
-国内镜像执行 `go env -w GOPROXY=https://goproxy.cn,direct`
-
-```
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
+```sh
+npm install -g pnpm@12.30.1
+go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+wails3 version
 ```
 
-安装成功后，运行 wails 命令，有内容输出即为安装成功。
-## 方式2 Window可下载完整的运行环境包
+把 Go 的可执行文件目录加入 PATH。从仓库根目录执行以下命令可构建并启动设计器。
 
-[小飞机网盘下载地址 免登录](https://share.feijipan.com/s/4wU6lASg)
-
-下载 `GoEasyDesigner.2023.12.6.包含运行环境.zip` 解压
-
-`env_soft.7z` 运行环境包含 `go` 和 `node` 解压找到 `一键配置环境.exe` 以管理员身份运行  
-
-如果安装成功你就可以直接打开 `GoEasyDesigner.exe`
-
-没有配置成功的话，自己添加环境变量到 系统的 `PATH` 添加后运行  `一键配置环境.exe`  即可
-
+```sh
+cd GoEasyDesigner
+wails3 build
+wails3 task run
 ```
-C:\GoEasyDesigner\env_soft\go1.21.4\bin
-C:\GoEasyDesigner\env_soft\go1.21.4\AppData\bin
-C:\GoEasyDesigner\env_soft\node-v20.9.0-win-x64
-```
-
-`go-easy-demo`  文件夹是示例项目
-
-窗口设计师打开 `go-easy-demo\frontend\src\win\design.json` 就可以设计界面或者运行编译项目了
-
-用 goland ide 打开 `go-easy-demo` 文件夹 就可以开始编写代码了
-
 
 # 项目创建
 
-## 创建窗口运行项目
-该项目为窗口运行的环境你的代码也将在这里编写
+1. 在桌面端选择“新建项目”，使用“内置窗口项目 (Wails 3)”。选择空闲的项目路径。模板已内置，首次编译仍需下载 Go 和前端依赖。
+2. 把按钮拖到窗口，修改文字为“点我”，双击按钮进入生成的事件函数。在函数内加入下方代码。
+3. 使用 Ctrl+S 或 ⌘S 保存。通过“打开”选择项目的 `frontend/src/win/design.json`，双击按钮检查代码。
+4. 点击“运行”验证效果，点击“停止”结束进程。点击“编译”后，可单独打开项目的 `build/bin/Window`，Windows 下为 `Window.exe`。
 
-创建项目
-
-```
-wails init -n "go-easy-demo" -t https://github.com/duolabmeng6/wails-template-vue-go-easy
-```
-
-运行窗口
-
-```
-cd go-easy-demo
-wails dev
+```js
+await Dialogs.Info({Title: '提示', Message: '祖国 你好'})
 ```
 
-编译为可执行文件
+新模板的 `event.js` 已从 `@wailsio/runtime` 导入 Dialogs。保留事件插入标记，`__aux_code.js` 会在保存时重新生成。可在项目根目录运行 `wails3 dev` 和 `wails3 build`。预览只显示界面，原生事件需要运行项目。
 
-```
-cd go-easy-demo
-wails build
-```
+## 运行内置示例
 
-仅调试前端
+新建项目时选择“你好，窗口示例 (Wails 3)”，也可以在含 `go.mod` 的目录执行 `wails3 task demo`。打开生成的 `build/HelloWindow/frontend/src/win/design.json`，双击“点我”查看中文事件。运行后点击按钮，界面会显示点击次数和 Go 服务返回的时间，并弹出“祖国 你好”。
 
-```
-cd go-easy-demo/frontend
-npm run dev
-```
+设计器只运行和编译 Wails 3 窗口项目及带根目录 npm 脚本的 Electron 项目。原有设计文件仍可打开。迁移时请在新模板中复用 `design.json`，逐项迁移手写的 Go 和 JS 代码。设计器不会自动转换旧绑定。只运行可信项目。
+
+参见[仓库开发规范](CONTRIBUTING.md)和[实测结果](GoEasyDesigner/VERIFICATION.md)。
 
 # 使用说明
 
@@ -157,7 +120,7 @@ npm run dev
 界面设计文件在这里
 
 ```
-go-easy-demo/frontend/src/win/design.json
+build/HelloWindow/frontend/src/win/design.json
 ```
 
 ### webstorm IDE代码跳转插件
@@ -181,36 +144,11 @@ C:\GoEasyDesigner\GoEasyDesigner.exe
 js代码使用 webstorm ide 绝大部分编写代码都应该在 js中编写,如果js无法实现的再调用go代码
 go代码使用 goland IDE 编写 一般情况下代码写在 app.go 中
 
-### 开发窗口设计师请看
+### 开发设计器
 
-在ide中调试需要以下配置
+进入仓库下的 `GoEasyDesigner` 目录。运行 `wails3 dev` 监视源文件，或运行 `pnpm --dir frontend run dev` 调试浏览器界面。直接执行 Go 测试前请先构建前端。IDE 插件可用 `文件路径=/path/to/design.json port=8080` 启动设计器。内置编辑器默认启用，外部 IDE 可在项目配置中选择。
 
-构建软件包 `changeme` 
-
-工作目录 `/Users/ll/Documents/GitHub/GoEasyDesigner/GoEasyDesigner` 改成你的路径
-
-环境变量 `CGO_LDFLAGS=-framework UniformTypeIdentifiers` 这个macos需要 window不需要
-
-go工具实参 `-tags dev -gcflags "all=-N -l"`
-
-程序实参(可选) `文件路径=/Users/ll/Documents/GitHub/GoEasyDesigner/go-easy-demo/frontend/src/win/design.json port=8080` 这是配合ide插件的port是插件的端口 
-
-现在可以在 app.go 中下断点调试了.
-
-#### go-easy-demo 为模板项目
-
-界面数据在这里
-
-```
-go-easy-demo/frontend/src/win/design.json
-```
-
-运行 就可以看到效果了
-
-```
-cd go-easy-demo
-wails dev
-```
+[构建说明](GoEasyDesigner/build/README.md) · [测试与平台验证](GoEasyDesigner/VERIFICATION.md)
 
 # 窗口设计师开发案例
 

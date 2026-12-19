@@ -1,79 +1,116 @@
 <template>
-  <vue-monaco-editor
-      theme="vs"
-      :options="MONACO_EDITOR_OPTIONS"
-      @mount="handleMount"
-      language="javascript"
-
-  />
+  <div ref="container" class="code-editor" @keydown.capture="pasteOnWebKit" />
 </template>
-<script lang="ts" setup>
-import {defineExpose, shallowRef} from 'vue'
+
+<script setup>
+import {onMounted, onBeforeUnmount, ref, watch} from 'vue'
+import * as monaco from 'monaco-editor'
+import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
+import TypescriptWorker from 'monaco-editor/language/typescript/ts.worker?worker'
+import {ElMessage} from 'element-plus'
+import {clipboardText, isDesktop} from '@/desktop.js'
 import {useAppStore} from '@/stores/appStore'
+import runtimeDocs from '@/helpDoc/wails3.json'
+import keywords from '@/编辑器/编辑器提示数据.js'
+import syntax from '@/编辑器/编辑器语法文件.js'
 
 const store = useAppStore()
+const value = defineModel('value', {type: String, default: ''})
+const container = ref(null)
+let editor
+let completion
+let tokens
 
-
-const MONACO_EDITOR_OPTIONS = {
-  automaticLayout: true,
-  formatOnType: true,
-  formatOnPaste: true,
-  minimap: {
-    enabled: true // 是否启用预览图
-  }, // 预览图设置
-  folding: true, // 是否启用代码折叠
-  // fontSize: 20,
-  // lineHeight: 28,
-  quickSuggestions: "always", // 始终显示建议
-  quickSuggestionsDelay: 0, // 延迟显示提示，避免和输入冲突
-
-}
-
-// const code = ref('function hello() {\n\talert("Hello world!");\n}')
-const editorRef = shallowRef()
-
-const handleMount = (editor) => {
-  editorRef.value = editor;
-  store.putPosition = putPosition
-};
-
-// 在你的 Vue 组件中的某个方法中执行搜索和跳转操作
-function searchAndJumpToText(searchText) {
-  const editor = editorRef.value; // 获取编辑器实例
-  const model = editor.getModel(); // 获取编辑器的模型
-
-  if (model) {
-    const searchRange = model.getFullModelRange(); // 搜索整个文档范围
-    const match = model.findNextMatch(searchText, searchRange); // 查找匹配文本的位置
-    console.log('match', match)
-    if (match) {
-      const lineNumber = match.range.startLineNumber;
-      editor.revealLineInCenter(lineNumber); // 将匹配的行居中显示
-      editor.setPosition({lineNumber: lineNumber + 2, column: 16});
-    } else {
-      console.log('未找到匹配的文本');
-    }
+self.MonacoEnvironment = {
+  getWorker(_, label) {
+    return label === 'javascript' || label === 'typescript' ? new TypescriptWorker() : new EditorWorker()
   }
 }
 
-
-function putPosition(搜索文本) {
-  console.log('========putPosition')
-  // editorRef.value.getAction('editor.action.formatDocument').run()
-  setTimeout(() => {
-    // editorRef.value.trigger('keyboard', 'type', { text: 'hello world' });
-    // editorRef.value.setPosition({ lineNumber: 5, column: 10 });
-    searchAndJumpToText(搜索文本)
-    editorRef.value.focus();
-  }, 100);
+function provideCompletionItems(model, position) {
+  const word = model.getWordUntilPosition(position)
+  const prefix = word.word.toLowerCase()
+  const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn)
+  const kind = monaco.languages.CompletionItemKind.Function
+  const suggestions = []
+  for (const [key, item] of Object.entries({...keywords, ...store.keywordMappings})) {
+    if (key.toLowerCase().startsWith(prefix)) suggestions.push({...item, range, kind})
+  }
+  for (const {label, help, doc} of runtimeDocs) {
+    if (label.toLowerCase().startsWith(prefix) || help.toLowerCase().startsWith(prefix)) {
+      suggestions.push({label, insertText: help, documentation: doc, range, kind})
+    }
+  }
+  return {suggestions}
 }
 
-// your action
-function formatCode() {
-  editorRef.value?.getAction('editor.action.formatDocument').run()
+onMounted(() => {
+  tokens = monaco.languages.setMonarchTokensProvider('javascript', syntax)
+  completion = monaco.languages.registerCompletionItemProvider('javascript', {provideCompletionItems})
+  editor = monaco.editor.create(container.value, {
+    value: value.value,
+    language: 'javascript',
+    automaticLayout: true,
+    formatOnType: true,
+    formatOnPaste: true,
+    quickSuggestionsDelay: 0,
+    // Wails on WebKitGTK and Chromium both expose the same keyboard input surface.
+    editContext: false
+  })
+  editor.onDidChangeModelContent(() => {
+    value.value = editor.getValue()
+  })
+  store.putPosition = putPosition
+})
+
+watch(value, code => {
+  if (editor && editor.getValue() !== code) editor.setValue(code)
+})
+
+// WebKitGTK can deliver an empty paste to Monaco, erasing the selection.
+// Intercept just the user's paste shortcut while the text editor has focus.
+async function pasteOnWebKit(event) {
+  if (!isDesktop || !navigator.platform.startsWith('Linux') || !editor?.hasTextFocus()) return
+  if (!event.ctrlKey || event.altKey || event.key.toLowerCase() !== 'v') return
+  event.preventDefault()
+  event.stopPropagation()
+  const model = editor.getModel()
+  const version = model.getVersionId()
+  try {
+    const text = await clipboardText()
+    if (!text || !editor?.hasTextFocus() || model !== editor.getModel() || version !== model.getVersionId()) return
+    editor.trigger('keyboard', 'paste', {text, pasteOnNewLine: false})
+  } catch (error) {
+    ElMessage.error('无法粘贴剪贴板内容，' + error.message)
+  }
 }
 
-defineExpose({
-  putPosition,
-});
+function putPosition(offset, inserted) {
+  requestAnimationFrame(() => {
+    if (!editor) return
+    const model = editor.getModel()
+    const start = model.getPositionAt(offset)
+    const lineNumber = Math.min(model.getLineCount(), start.lineNumber + (inserted ? 2 : 0))
+    const column = inserted ? model.getLineMaxColumn(lineNumber) : start.column
+    editor.layout()
+    editor.setPosition({lineNumber, column})
+    editor.revealLineInCenter(lineNumber)
+    editor.focus()
+  })
+}
+
+onBeforeUnmount(() => {
+  store.putPosition = () => {}
+  completion?.dispose()
+  tokens?.dispose()
+  editor?.dispose()
+  editor = null
+})
 </script>
+
+<style scoped>
+.code-editor {
+  width: 100%;
+  height: 100%;
+}
+</style>

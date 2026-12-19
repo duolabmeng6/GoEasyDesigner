@@ -1,39 +1,49 @@
 {
-  "name": "eview",
+  "name": "go-easy-designer",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint src tests vite.config.js --max-warnings 0",
+    "check": "pnpm run lint && pnpm run test"
   },
   "dependencies": {
-    "@element-plus/icons-vue": "^2.3.1",
-    "@guolao/vue-monaco-editor": "1.3.0",
-    "@vitejs/plugin-vue-jsx": "latest",
-    "element-plus": "^2.9.9",
-    "lodash-es": "^4.17.21",
-    "monaco-editor": "0.38.0",
-    "pinia": "^3.0.2",
-    "pinyin-pro": "^3.26.0",
-    "tdesign-icons-vue-next": "^0.3.6",
-    "tdesign-vue-next": "^1.12.0",
-    "uuid": "^11.1.0",
-    "vue": "^3.5.13",
-    "vue-i18n": "^11.1.3",
-    "vue3-menus": "^1.1.2",
-    "vue3-sfc-loader": "^0.9.5"
+    "@element-plus/icons-vue": "2.3.2",
+    "@tailwindcss/browser": "4.3.5",
+    "@wailsio/runtime": "3.1.0",
+    "acorn": "8.19.2",
+    "element-plus": "2.14.10",
+    "lodash-es": "4.18.1",
+    "monaco-editor": "0.58.0",
+    "pinia": "4.1.1",
+    "pinyin-pro": "3.29.5",
+    "tdesign-icons-vue-next": "0.4.12",
+    "tdesign-vue-next": "1.21.1",
+    "uuid": "14.0.3",
+    "vue": "3.5.48",
+    "vue-i18n": "11.5.2",
+    "vue3-menus": "1.1.2",
+    "vue3-sfc-loader": "0.9.5"
   },
   "devDependencies": {
-    "@iconify/vue": "^5.0.0",
-    "@vitejs/plugin-vue": "^5.2.3",
-    "autoprefixer": "^10.4.21",
-    "monaco-editor-webpack-plugin": "^7.1.0",
-    "postcss": "^8.5.3",
-    "tailwindcss": "^3.4.17",
-    "unplugin-auto-import": "^19.2.0",
-    "unplugin-icons": "^22.1.0",
-    "unplugin-vue-components": "^28.5.0",
-    "vite": "^6.3.5"
+    "@iconify/vue": "5.0.6",
+    "@vitejs/plugin-vue": "6.1.2",
+    "autoprefixer": "10.7.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "postcss": "8.5.35",
+    "unplugin-auto-import": "21.1.0",
+    "unplugin-icons": "24.0.1",
+    "unplugin-vue-components": "32.1.0",
+    "vite": "8.4.4"
   }
 }
