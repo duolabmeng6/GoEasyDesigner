@@ -127,11 +127,16 @@ test('损坏、过大和缺失的文件给出错误，不改动已有事件模�
   assert.equal(await readFile(event, 'utf8'), project.code)
 })
 
-test('拒绝替换为符号链接的事件文件', {skip: process.platform === 'win32'}, async t => {
+test('拒绝替换为符号链接的事件文件', async t => {
   const project = await blank(t)
   const event = join(project.dir, 'event.js')
   await rm(event)
-  await symlink(join(project.dir, 'api.js'), event)
+  try {
+    await symlink(join(project.dir, 'api.js'), event, 'file')
+  } catch (error) {
+    if (process.platform === 'win32' && error.code === 'EPERM') return t.skip('本机缺少创建符号链接的权限')
+    throw error
+  }
   await assert.rejects(openProject(project.dir), /文件无效/)
 })
 
