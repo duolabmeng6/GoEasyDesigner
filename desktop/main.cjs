@@ -40,7 +40,8 @@ async function activate(next) {
       notify('log', '无法监视文件，保存前会重新检查。' + error.message)
     }
   }
-  return {dir, name: dir ? basename(dir) : '问候卡片', design, code, recents, parent}
+  const json = project.raw?.[0] ?? JSON.stringify(design)
+  return {dir, name: dir ? basename(dir) : '问候卡片', json, code, recents, parent}
 }
 
 async function startup() {
@@ -54,6 +55,12 @@ async function startup() {
     }
   }
   return activate({dir: '', ...(await initialData('hello'))})
+}
+
+function readSnapshot({json, code}) {
+  if (typeof json !== 'string' || Buffer.byteLength(json) > 8 * 1024 * 1024)
+    throw new Error('设计文件无效或超过 8 MB')
+  return {design: JSON.parse(json), code}
 }
 
 function ensureProject() {
@@ -99,7 +106,7 @@ function bindWorkspace(win) {
   })
   handle('create', async (name, kind, snapshot) => {
     checkStopped()
-    const data = kind === 'copy' ? snapshot : await initialData(kind, name)
+    const data = kind === 'copy' ? readSnapshot(snapshot) : await initialData(kind, name)
     return activate(await createProject(parent, name, data))
   })
   handle('open', async recent => {
@@ -121,7 +128,9 @@ function bindWorkspace(win) {
     return activate(await openProject(chosen))
   })
   handle('reload', async () => activate(await openProject(ensureProject().dir)))
-  handle('save', async (snapshot, force) => saveProject(ensureProject(), snapshot, force === true))
+  handle('save', async (snapshot, force) =>
+    saveProject(ensureProject(), readSnapshot(snapshot), force === true)
+  )
   handle('run', async () => {
     checkStopped()
     const current = ensureProject()

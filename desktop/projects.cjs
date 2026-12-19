@@ -116,7 +116,9 @@ async function saveProject(project, snapshot, force = false) {
   } finally {
     await Promise.all(staged.map(file => fsp.rm(file.temp, {force: true})))
   }
-  Object.assign(project, {raw, ...decode(raw)})
+  // serialize already validated this snapshot. Retain a detached copy of the
+  // bytes actually written without walking every property a second time.
+  Object.assign(project, {raw, design: JSON.parse(raw[0]), code: raw[1]})
   return {conflict: false}
 }
 

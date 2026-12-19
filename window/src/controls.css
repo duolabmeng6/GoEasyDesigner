@@ -380,6 +380,7 @@
 }
 .kit-data {
   height: 100%;
+  overflow-anchor: none;
   border-radius: 8px;
   overflow: auto;
   border: 1px solid var(--stroke);
@@ -395,6 +396,8 @@
 }
 .kit-data th,
 .kit-data td {
+  line-height: 18px;
+  height: 30px;
   padding: 6px 9px;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -406,13 +409,14 @@
   background: color-mix(in srgb, var(--paper) 93%, var(--ink));
   font-weight: 550;
 }
-.kit-data tr:nth-child(even) {
+.kit-data tr.striped {
   background: var(--well);
 }
 .kit-tree {
   padding: 5px;
 }
 .kit-tree [role='treeitem'] {
+  height: 28px;
   display: flex;
   align-items: center;
   border-radius: 5px;

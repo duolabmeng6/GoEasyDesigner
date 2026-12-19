@@ -9,8 +9,8 @@
         <button aria-label="稍后处理" title="稍后处理" @click="s.external = false"><X :size="15" /></button>
       </div>
       <main>
-        <div v-if="s.mode !== 'code'" class="design-space">
-          <Library v-show="s.mode === 'design' && s.leftOpen" />
+        <div class="design-space" :inert="s.mode === 'code'">
+          <Library v-show="s.mode === 'design' && s.leftOpen" :key="s.revision" />
           <Stage />
           <Inspector v-if="s.mode === 'design' && s.rightOpen" />
         </div>
@@ -62,9 +62,10 @@ const s = createStudio(window.studio)
 provide(studioKey, s)
 const visitedCode = ref(false)
 watch(
-  () => s.mode,
-  mode => {
+  () => [s.mode, s.revision],
+  ([mode, revision], [, previous]) => {
     if (mode === 'code') visitedCode.value = true
+    else if (revision !== previous) visitedCode.value = false
   }
 )
 watch(

@@ -21,6 +21,8 @@
 }
 .nav-node,
 .nav-event {
+  display: flex;
+  height: 30px;
   width: 100%;
   justify-content: start;
   padding: 6px 9px;

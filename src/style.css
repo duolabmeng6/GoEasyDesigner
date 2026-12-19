@@ -147,6 +147,7 @@ b {
   min-height: 0;
 }
 .studio > main {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -157,6 +158,14 @@ b {
   display: flex;
   flex: 1;
   min-height: 0;
+}
+/* Returning to the canvas can reuse the layout of every control. Keep the
+   suspended pane out of the flex layout and out of keyboard navigation. */
+.design-space[inert] {
+  position: absolute;
+  inset: 0;
+  content-visibility: hidden;
+  pointer-events: none;
 }
 .splash {
   display: flex;

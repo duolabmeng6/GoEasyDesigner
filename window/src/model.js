@@ -162,12 +162,39 @@ export function makeControl(type, name, x, y, parent = ROOT, page = 0) {
   }
 }
 
-export function nextName(design, type) {
+// Keep indexes outside the serialized design. A Vue computed can track just the
+// hierarchy; changing text, frames, visibility or events does not rebuild it.
+export function indexDesign(design) {
+  const byId = new Map([[ROOT, design.window]])
+  const byParent = new Map()
+  const parents = [design.window]
+  for (const item of design.controls) {
+    byId.set(item.id, item)
+    let siblings = byParent.get(item.parent)
+    if (!siblings) byParent.set(item.parent, (siblings = []))
+    siblings.push(item)
+    if (isParent(item.type)) parents.push(item)
+  }
+  return {byId, byParent, parents}
+}
+
+// Reuse the occupied names and next free suffix throughout a paste operation.
+export function nameAllocator(design) {
   const names = new Set([design.window.name, ...design.controls.map(item => item.name)])
-  const base = controls[type].label
-  let i = 1
-  while (names.has(base + i)) i++
-  return base + i
+  const next = new Map()
+  return type => {
+    const base = controls[type].label
+    let i = next.get(base) ?? 1
+    while (names.has(base + i)) i++
+    const name = base + i
+    next.set(base, i + 1)
+    names.add(name)
+    return name
+  }
+}
+
+export function nextName(design, type) {
+  return nameAllocator(design)(type)
 }
 
 export function getControl(design, id) {
@@ -179,20 +206,25 @@ export function children(design, parent, page = null) {
 }
 
 // Coordinates are local to the parent, including the tab strip.
-export function absolutePosition(design, item) {
+export function absolutePosition(design, item, index) {
   let x = 0,
     y = 0
-  for (let current = item; current && current.id !== ROOT; current = getControl(design, current.parent)) {
+  let current = item
+  while (current && current.id !== ROOT) {
     x += current.x
     y += current.y
+    current = index ? index.byId.get(current.parent) : getControl(design, current.parent)
   }
   return {x, y}
 }
 
-export function descendants(design, id) {
-  const ids = new Set([id])
+// Set iteration also visits newly added IDs, once each, even when several
+// selected roots share descendants. Never mutate the index's sibling lists.
+export function subtreeIds(index, roots) {
+  const ids = new Set(roots)
   for (const current of ids) {
-    for (const item of children(design, current)) ids.add(item.id)
+    const list = index.byParent.get(current)
+    if (list) for (const item of list) ids.add(item.id)
   }
   return ids
 }

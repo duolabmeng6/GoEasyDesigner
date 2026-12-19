@@ -9,6 +9,11 @@ on:
   pull_request:
     branches: [ElectronDesigner]
   workflow_dispatch:
+    inputs:
+      benchmark:
+        description: Compare editor performance with the original Electron release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +31,8 @@ jobs:
         os: [macos-latest, macos-15-intel, windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env:
+      COMPARE: ${{ inputs.benchmark || (github.event_name == 'push' && contains(github.event.head_commit.message, '[bench]')) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v6
@@ -58,7 +65,7 @@ jobs:
         env:
           ED_SCREENSHOTS: release/screenshots
         run: pnpm run test:packaged
-      - name: Exercise the development build on a virtual desktop
+      - name: Exercise the packaged apps on a virtual desktop
         if: runner.os == 'Linux'
         env:
           ED_SCREENSHOTS: release/screenshots
@@ -72,6 +79,33 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           path: release/archives/
+      - name: Check out the reference build for optional benchmarks
+        if: env.COMPARE == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ff896e04b9f7fc4098d888db1f5d6a51805e53bd
+          path: out/reference
+          persist-credentials: false
+      - name: Build the reference with its own lockfile
+        if: env.COMPARE == 'true'
+        working-directory: out/reference
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+          pnpm run build
+      - name: Benchmark both production builds on the same native desktop
+        if: env.COMPARE == 'true' && runner.os != 'Linux'
+        run: pnpm run bench:compare --baseline out/reference --rounds 5
+      - name: Benchmark both production builds on the same virtual desktop
+        if: env.COMPARE == 'true' && runner.os == 'Linux'
+        run: xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run bench:compare --baseline out/reference --rounds 5
+      - name: Upload raw samples and performance comparison
+        if: env.COMPARE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Performance-${{ runner.os }}-${{ runner.arch }}
+          if-no-files-found: error
+          path: release/performance/
       - name: Upload verification screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -2,9 +2,10 @@
   <section class="code-space">
     <aside class="sidebar left-panel code-nav">
       <h2>事件导航</h2>
-      <div class="side-scroll">
-        <template v-for="node in nodes" :key="node.id">
+      <RowList v-slot="{rows}" :rows="navigation">
+        <template v-for="{node, event} in rows" :key="(event || '') + ':' + node.id">
           <button
+            v-if="!event"
             class="nav-node"
             :class="{chosen: s.active.id === node.id}"
             :title="node.name + ' · ' + eventLabels[controls[node.type].events[0]]"
@@ -14,18 +15,12 @@
             <span>{{ node.name }}</span>
             <Plus v-if="!Object.keys(node.events).length" :size="13" />
           </button>
-          <button
-            v-for="(handler, key) in node.events"
-            :key="key"
-            :title="handler"
-            class="nav-event"
-            @click="s.editEvent(node, key)"
-          >
+          <button v-else :title="node.events[event]" class="nav-event" @click="s.editEvent(node, event)">
             <Zap :size="13" />
-            {{ eventLabels[key] }}
+            {{ eventLabels[event] }}
           </button>
         </template>
-      </div>
+      </RowList>
     </aside>
     <div class="editor-area">
       <div class="canvas-bar">
@@ -117,6 +112,7 @@ import {tags} from '@lezer/highlight'
 import {controls, eventLabels} from '../../window/src/model.js'
 import {apiHelp, initials, parseCode, suggestions} from '../core/events.js'
 import {studioKey} from '../core/studio.js'
+import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
 
 const s = inject(studioKey)
@@ -125,8 +121,16 @@ const line = ref(1)
 const column = ref(1)
 const problem = ref('')
 const showHelp = ref(true)
-const nodes = computed(() => [s.design.window, ...s.design.controls])
+const navigation = computed(() => {
+  const result = []
+  for (const node of [s.design.window, ...s.design.controls]) {
+    result.push({node})
+    for (const event of Object.keys(node.events)) result.push({node, event})
+  }
+  return result
+})
 let editor
+let editorText = s.code
 const lineBreak = s.code.includes('\r\n') ? '\r\n' : '\n'
 
 function completion(context) {
@@ -243,7 +247,10 @@ onMounted(() => {
           close: '关闭'
         }),
         EditorView.updateListener.of(update => {
-          if (update.docChanged) s.code = update.state.doc.sliceString(0, undefined, lineBreak)
+          if (update.docChanged) {
+            editorText = update.state.doc.sliceString(0, undefined, lineBreak)
+            s.code = editorText
+          }
           if (update.selectionSet || update.docChanged) position(update.view)
         })
       ]
@@ -254,7 +261,7 @@ onMounted(() => {
 watch(
   () => s.code,
   value => {
-    if (!editor) return
+    if (!editor || editorText === value) return
     const doc = editor.state.doc
     const current = doc.toString()
     const next = value.replaceAll('\r\n', '\n')

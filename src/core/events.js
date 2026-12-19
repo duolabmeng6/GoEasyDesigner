@@ -1,9 +1,10 @@
 import {parse} from 'acorn'
+import {computed, isReactive} from 'vue'
 import {pinyin} from 'pinyin-pro'
 import {eventLabels, isIdentifier} from '../../window/src/model.js'
 
-export function parseCode(code) {
-  return parse(code, {ecmaVersion: 'latest', sourceType: 'module', locations: true})
+export function parseCode(code, locations = true) {
+  return parse(code, {ecmaVersion: 'latest', sourceType: 'module', locations})
 }
 
 export function functionsIn(code) {
@@ -11,7 +12,7 @@ export function functionsIn(code) {
   const namedExports = []
   // CodeMirror represents CRLF with one document position. Parse that same
   // logical text, but leave the stored source unchanged.
-  for (const node of parseCode(code.replaceAll('\r\n', '\n')).body) {
+  for (const node of parseCode(code.replaceAll('\r\n', '\n'), false).body) {
     const exported = node.type === 'ExportNamedDeclaration'
     if (exported && !node.source) namedExports.push(...node.specifiers)
     const declaration = exported ? node.declaration : node
@@ -35,12 +36,25 @@ export function functionsIn(code) {
   return found
 }
 
+// Navigation and validation often request different handlers in the same file.
+// Keep only the latest successful lookup, leaving the public parser independent.
+let lastSource
+let lastFunctions
+function handlerIndex(code) {
+  if (lastSource !== code) {
+    const next = functionsIn(code)
+    lastFunctions = next
+    lastSource = code
+  }
+  return lastFunctions
+}
+
 // Keep every character of the user's source. A binding is an exported JS
 // function, never a substring match in a comment or a string.
 export function ensureHandler(code, item, event) {
   const name = item.events[event] ?? item.name + eventLabels[event]
   if (!isIdentifier(name) || !eventLabels[event]) throw new Error('请先为控件设置有效名称')
-  const existing = functionsIn(code).get(name)
+  const existing = handlerIndex(code).get(name)
   if (existing) {
     if (!existing.exported) throw new Error('已有同名定义，请将 ' + name + ' 导出为事件函数')
     return {code, offset: existing.offset, name}
@@ -55,12 +69,12 @@ export function ensureHandler(code, item, event) {
     newline +
     '  '
   const updated = prefix + newline + '}' + newline
-  parseCode(updated)
+  handlerIndex(updated)
   return {code: updated, offset: prefix.replaceAll('\r\n', '\n').length, name}
 }
 
 export function missingHandlers(design, code) {
-  const found = functionsIn(code)
+  const found = handlerIndex(code)
   return [
     ...new Set(
       [design.window, ...design.controls]
@@ -70,15 +84,45 @@ export function missingHandlers(design, code) {
   ]
 }
 
-export function initials(word) {
-  return pinyin(word, {toneType: 'none', type: 'array', pattern: 'first', nonZh: 'consecutive'})
-    .join('')
-    .toLowerCase()
+// Generated names share phrases on either side of a numeric suffix (按钮42被单击).
+// Keep phrases intact for polyphonic text like 银行, and bound retention across projects.
+const phrases = new Map()
+function pronunciation(text) {
+  const cached = phrases.get(text)
+  if (cached) return cached
+  const options = {toneType: 'none', type: 'array', nonZh: 'consecutive'}
+  const result = {
+    short: pinyin(text, {...options, pattern: 'first'})
+      .join('')
+      .toLowerCase(),
+    full: pinyin(text, options).join('').toLowerCase()
+  }
+  if (text.length < 256) {
+    if (phrases.size >= 512) phrases.delete(phrases.keys().next().value)
+    phrases.set(text, result)
+  }
+  return result
 }
 
-export function fullPinyin(word) {
-  return pinyin(word, {toneType: 'none', type: 'array', nonZh: 'consecutive'}).join('').toLowerCase()
+export function searchKeys(label) {
+  let short = ''
+  let full = ''
+  for (const part of label.split(/(\d+)/u)) {
+    if (!part) continue
+    if (/^[0-9]+$/.test(part)) {
+      short += part
+      full += part
+    } else {
+      const keys = pronunciation(part)
+      short += keys.short
+      full += keys.full
+    }
+  }
+  return {lower: label.toLowerCase(), short, full}
 }
+
+export const initials = word => searchKeys(word).short
+export const fullPinyin = word => searchKeys(word).full
 
 export const apiHelp = [
   ['弹窗', "弹窗('祖国 你好')", '显示系统消息框，可指定第二个参数作为标题'],
@@ -105,42 +149,72 @@ const properties = {
   y: '顶边'
 }
 
+function candidate(label, apply, info, type = 'property', keys = searchKeys(label)) {
+  const detail = keys.short === keys.lower ? undefined : keys.short
+  return {...keys, option: {label, apply, detail, info, type}}
+}
+
+function buildSymbols(design) {
+  const named = new Map()
+  const components = []
+  const all = apiHelp.map(([label, sample, info]) =>
+    candidate(label, sample, info, sample.includes('(') ? 'function' : 'variable')
+  )
+  for (const item of design.controls) {
+    const label = item.name
+    named.set(label, item)
+    const keys = searchKeys(label)
+    components.push(candidate(label, label, '当前窗口的控件', 'variable', keys))
+    all.push(candidate(label, '组件.' + label, '当前窗口的控件', 'variable', keys))
+  }
+  for (const item of [design.window, ...design.controls]) {
+    for (const name of Object.values(item.events)) all.push(candidate(name, name, '已绑定事件', 'function'))
+  }
+  // Keep the last definition of duplicate names, preserving the original order.
+  const unique = [...new Map(all.map(c => [c.option.label, c])).values()]
+  return {named, components, all: unique}
+}
+
+// Only changes to names, order or event bindings invalidate this per-project list.
+// Plain model callers can mutate data without Vue, so never cache those inputs.
+const indexes = new WeakMap()
+function symbols(design) {
+  if (!isReactive(design)) return buildSymbols(design)
+  if (!indexes.has(design))
+    indexes.set(
+      design,
+      computed(() => buildSymbols(design))
+    )
+  return indexes.get(design).value
+}
+
 export function suggestions(design, before, query = '') {
   const prefix = query.toLowerCase()
-  const result = []
-  function add(label, apply, info, type = 'property') {
-    const key = initials(label)
-    if (
-      !label.toLowerCase().startsWith(prefix) &&
-      !key.startsWith(prefix) &&
-      !fullPinyin(label).startsWith(prefix)
-    )
-      return
-    result.push({label, apply, detail: key === label.toLowerCase() ? undefined : key, info, type})
-  }
-
+  let options = []
   const component = before.match(/组件\.([$_\p{ID_Continue}]+)\.$/u)
   if (component) {
-    const item = design.controls.find(node => node.name === component[1])
+    const item = symbols(design).named.get(component[1])
     if (item) {
       for (const [key, name] of Object.entries(properties)) {
-        if (Object.hasOwn(item, key)) add(name, name, item.name + ' 的' + name)
+        if (Object.hasOwn(item, key)) options.push(candidate(name, name, item.name + ' 的' + name))
       }
-      if ('items' in item || 'rows' in item) add('选中项', '选中项', '当前选中的数据，只读')
+      if ('items' in item || 'rows' in item)
+        options.push(candidate('选中项', '选中项', '当前选中的数据，只读'))
     }
   } else if (before.endsWith('组件.')) {
-    for (const item of design.controls) add(item.name, item.name, '当前窗口的控件', 'variable')
+    options = symbols(design).components
   } else if (before.endsWith('窗口.')) {
-    add('标题', '标题', '当前窗口的标题')
+    options.push(candidate('标题', '标题', '当前窗口的标题'))
   } else if (before.endsWith('事件.')) {
-    for (const key of ['值', '名称', '类型', '标识']) add(key, key, '当前事件的' + key)
+    for (const key of ['值', '名称', '类型', '标识']) options.push(candidate(key, key, '当前事件的' + key))
   } else if (!before.endsWith('.')) {
-    for (const [name, example, info] of apiHelp)
-      add(name, example, info, example.includes('(') ? 'function' : 'variable')
-    for (const item of design.controls) add(item.name, '组件.' + item.name, '当前窗口的控件', 'variable')
-    for (const node of [design.window, ...design.controls]) {
-      for (const handler of Object.values(node.events)) add(handler, handler, '已绑定事件', 'function')
+    options = symbols(design).all
+  }
+  const result = []
+  for (const {lower, short, full, option} of options) {
+    if (lower.startsWith(prefix) || short.startsWith(prefix) || full.startsWith(prefix)) {
+      result.push({...option})
     }
   }
-  return [...new Map(result.map(s => [s.label, s])).values()]
+  return result
 }

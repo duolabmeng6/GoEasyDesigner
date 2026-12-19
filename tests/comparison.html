@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>ElectronDesigner · 性能对照</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fff, #1e2129);
+        --ink: light-dark(#172237, #f2f4ff);
+        --secondary: light-dark(#59697c, #adb9ca);
+        --line: light-dark(#e6eaf0, #363d48);
+        --blue: light-dark(#075fc9, #83bcff);
+        --gray: light-dark(#a7b4c5, #78869a);
+        --soft: light-dark(#e2eefd, #243b5e);
+        --back: light-dark(#f5f7fb, #12151b);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 1030px;
+        padding: 42px 26px;
+        color: var(--ink);
+        background: var(--back);
+        font:
+          14px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      header,
+      nav,
+      #summary,
+      fieldset,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header,
+      nav,
+      #summary {
+        justify-content: space-between;
+      }
+      .brand {
+        font-weight: 650;
+        color: var(--blue);
+        gap: 8px;
+      }
+      .logo {
+        background: linear-gradient(135deg, #51bcff, #0954db);
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        position: relative;
+      }
+      .logo::after {
+        content: '';
+        position: absolute;
+        inset: 5px;
+        border: 2px solid white;
+        border-top-width: 4px;
+        border-radius: 3px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 32px;
+        margin: 14px 0;
+        letter-spacing: -1px;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      p,
+      footer,
+      small,
+      #env {
+        color: var(--secondary);
+      }
+      #env,
+      small {
+        font-size: 12px;
+      }
+      fieldset {
+        margin: 0;
+        border: none;
+        background: var(--line);
+        border-radius: 11px;
+        padding: 3px;
+        gap: 1px;
+      }
+      label {
+        cursor: pointer;
+        padding: 4px 13px;
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      label:has(:checked) {
+        background: var(--paper);
+        box-shadow: 0 1px 3px #10295221;
+        font-weight: 600;
+      }
+      label:has(:focus-visible) {
+        outline: 2px solid var(--blue);
+      }
+      input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+      }
+      #summary {
+        margin-top: 18px;
+        border-radius: 18px;
+        padding: 18px 24px;
+        background: var(--soft);
+      }
+      #summary strong {
+        font-size: 32px;
+        color: var(--blue);
+        letter-spacing: -1px;
+      }
+      #span {
+        font-size: 20px;
+        font-weight: 650;
+      }
+      section {
+        margin-top: 26px;
+      }
+      .sheet {
+        overflow: auto;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        margin-top: 10px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: right;
+        white-space: nowrap;
+      }
+      td,
+      th {
+        padding: 9px 16px;
+        border-bottom: 1px solid var(--line);
+        font-weight: 400;
+      }
+      th {
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        width: 29%;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      tbody tr:hover {
+        background: var(--back);
+      }
+      td:nth-child(2),
+      td:nth-child(3) {
+        width: 15%;
+      }
+      td:nth-child(4) {
+        width: 21%;
+      }
+      td:nth-child(5) {
+        font-weight: 600;
+      }
+      td:last-child {
+        color: var(--secondary);
+        font-size: 12px;
+        width: 9%;
+      }
+      .bars span {
+        display: block;
+        height: 5px;
+        border-radius: 5px;
+        background: var(--gray);
+      }
+      .bars span + span {
+        background: var(--blue);
+        margin-top: 3px;
+      }
+      .fast {
+        color: var(--blue);
+      }
+      .slower {
+        color: light-dark(#b14318, #ffa778);
+      }
+      footer {
+        margin-top: 24px;
+        font-size: 13px;
+      }
+      footer p {
+        margin-top: 6px;
+      }
+      @media (max-width: 680px) {
+        body {
+          padding: 18px 12px;
+          font-size: 13px;
+        }
+        #summary {
+          padding: 13px 16px;
+        }
+        #summary strong {
+          font-size: 26px;
+        }
+        #span {
+          font-size: 17px;
+        }
+        td,
+        th {
+          padding: 8px 4px;
+        }
+        td:first-child,
+        th:first-child {
+          white-space: normal;
+          min-width: 5em;
+          padding-left: 9px;
+        }
+        td:last-child,
+        th:last-child {
+          padding-right: 9px;
+        }
+        td:nth-child(4),
+        th:nth-child(4) {
+          display: none;
+        }
+        label {
+          padding: 4px 9px;
+        }
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        ElectronDesigner
+      </div>
+      <div id="env"></div>
+    </header>
+    <h1>性能对照</h1>
+    <nav aria-label="查看统计">
+      <fieldset id="sizes" aria-label="控件数"></fieldset>
+      <fieldset aria-label="统计量">
+        <label>
+          <input type="radio" name="p" value="p50" checked />
+          中位数 P50
+        </label>
+        <label>
+          <input type="radio" name="p" value="p95" />
+          第 95 百分位 P95
+        </label>
+      </fieldset>
+    </nav>
+    <div id="summary" aria-live="polite">
+      <div>
+        <h2 id="subject"></h2>
+        <div id="span"></div>
+        <p>打开 → 图层与搜索 → 选择、拖动与属性编辑 → 保存 → 框选复制 → 事件定位 → 返回画布</p>
+      </div>
+      <strong id="speed"></strong>
+    </div>
+    <div id="tables"></div>
+    <footer>
+      <h2>怎样读这份报告</h2>
+      <p>
+        每行按同一操作对比两版耗时，灰条为优化前，蓝条为优化后。条形长度在各行内独立归一化。倍数用优化前耗时除以优化后耗时，蓝字标出达到
+        100 倍的单项。小于 1 倍代表变慢。
+      </p>
+      <p>
+        界面计时包含事件处理、Vue
+        更新和布局，连续操作还包含等待画面刷新的时间。未计入人工停顿，无法据此推算显示帧率。启动计时包括
+        Electron 进程与测试连接。核心函数在 Node.js 中单独计时。
+      </p>
+      <p>
+        每版样本数见表中末列。P95 取排序后第 ⌈0.95 × 样本数⌉ 项，少于 20
+        个样本时就是最大值。毫秒以下的测量易受计时精度影响。小于 0.001 毫秒时省略倍数。
+      </p>
+      <p id="details"></p>
+    </footer>
+    <script id="metrics" type="application/json">
+      PERFORMANCE_DATA
+    </script>
+    <script>
+      const {info, results} = JSON.parse(document.getElementById('metrics').textContent)
+      const $ = selector => document.querySelector(selector)
+      const number = n => n.toLocaleString('zh-CN', {maximumFractionDigits: 3})
+      const ms = n => (n < 0.001 ? '<0.001' : number(n))
+      const ratio = (a, b) => (a < 0.001 || b < 0.001 ? '—' : (a / b).toFixed(a / b < 10 ? 2 : 1) + '×')
+      const element = (parent, tag, text) => {
+        const node = document.createElement(tag)
+        if (text != null) node.textContent = text
+        parent.append(node)
+        return node
+      }
+      const labels = {
+        open: '打开项目',
+        layers: '展开图层面板',
+        layerSearchBroad: '拼音搜索全部按钮',
+        layerSearch: '拼音定位单个按钮',
+        select: '选择控件',
+        dragMove: '拖动一步',
+        dragEnd: '松开鼠标',
+        textEdit: '修改文本一次',
+        save: '保存项目',
+        marquee: '框选全部',
+        copySelection: '复制已选控件',
+        codeMode: '进入代码编辑器',
+        eventClick: '定位事件函数',
+        returnToDesign: '返回画布',
+        workflow: '连续操作总耗时',
+        completionFirst: '新项目首次补全',
+        completion: '连续拼音补全',
+        findEventFirst: '代码变更后首次查找',
+        findEvent: '再次查找函数',
+        copyAll: '批量复制',
+        pasteAll: '批量粘贴',
+        tableInspector: '选中表格',
+        treeInspector: '选中树形框',
+        labelInspector: '切回标签',
+        dataStart: '数据窗口启动',
+        tableSelect: '表格选中并执行事件',
+        treeSelect: '树选中并执行事件'
+      }
+      const system = {darwin: 'macOS', linux: 'Linux', win32: 'Windows'}[info.os] || info.os
+      $('#env').textContent = system + ' · ' + info.arch + '　/　每版 ' + info.rounds + ' 轮'
+      $('#details').textContent = [
+        info.cpu,
+        'Node.js ' + info.node,
+        'Electron ' + info.electron,
+        'Vue ' + info.vue
+      ].join('  ·  ')
+      for (const count of info.sizes) {
+        const label = element($('#sizes'), 'label', number(count) + ' 个控件')
+        const input = element(label, 'input')
+        Object.assign(input, {
+          type: 'radio',
+          name: 'size',
+          value: count,
+          checked: count === Math.max(...info.sizes)
+        })
+      }
+      function render() {
+        const count = Number($('[name=size]:checked').value)
+        const p = $('[name=p]:checked').value
+        const pick = (name, n = count) => results.find(r => r.name === name && r.count === n)
+        const [a, b] = pick('workflow')[p]
+        $('#subject').textContent = number(count) + ' 个控件 · 连续操作 ' + p.toUpperCase()
+        $('#span').textContent = ms(a) + ' 毫秒 → ' + ms(b) + ' 毫秒'
+        $('#speed').textContent = ratio(a, b)
+        const root = $('#tables')
+        root.replaceChildren()
+        function table(title, subtitle, names, n = count) {
+          const section = element(root, 'section')
+          element(section, 'h2', title)
+          element(section, 'p', subtitle)
+          const wrap = element(section, 'div')
+          wrap.className = 'sheet'
+          const table = element(wrap, 'table')
+          table.setAttribute('aria-label', title)
+          const head = element(element(table, 'thead'), 'tr')
+          for (const name of ['操作', '优化前 · ms', '优化后 · ms', '各行独立比例', '倍数', '样本'])
+            element(head, 'th', name)
+          const body = element(table, 'tbody')
+          for (const name of names) {
+            const data = pick(name, n)
+            const [x, y] = data[p]
+            const row = element(body, 'tr')
+            element(row, 'td', labels[name])
+            element(row, 'td', ms(x))
+            element(row, 'td', ms(y))
+            const bars = element(row, 'td')
+            bars.className = 'bars'
+            for (const t of [x, y])
+              element(bars, 'span').style.width = (100 * t) / (Math.max(x, y) || 1) + '%'
+            const speed = element(row, 'td', ratio(x, y))
+            if (speed.textContent !== '—') speed.className = x / y >= 100 ? 'fast' : x < y ? 'slower' : ''
+            element(row, 'td', number(data.n))
+          }
+        }
+        table('设计器交互', '每轮使用相同布局和事件绑定。总耗时直接测量整段操作。', [
+          'workflow',
+          'open',
+          'layers',
+          'layerSearchBroad',
+          'layerSearch',
+          'select',
+          'dragMove',
+          'dragEnd',
+          'textEdit',
+          'save',
+          'marquee',
+          'copySelection',
+          'codeMode',
+          'eventClick',
+          'returnToDesign'
+        ])
+        table(
+          '独立数据窗口',
+          '表格和树各有 ' + number(info.rows) + ' 项，单击后还要更新中文结果标签。',
+          ['dataStart', 'tableSelect', 'treeSelect'],
+          info.rows
+        )
+        table(
+          '设计器属性面板',
+          '在含有同样数据的画布上轮流选中表格、树和标签。',
+          ['tableInspector', 'treeInspector', 'labelInspector'],
+          info.rows
+        )
+        table('补全和函数查找', '分别记录建立索引和复用索引的耗时。', [
+          'completionFirst',
+          'completion',
+          'findEventFirst',
+          'findEvent'
+        ])
+        const batch = Math.min(count, 1000)
+        table(
+          '批量编辑',
+          '一次处理 ' + number(batch) + ' 个控件，粘贴后的数量不超过 2,000。仅测量数据操作。',
+          ['copyAll', 'pasteAll'],
+          batch
+        )
+      }
+      $('nav').addEventListener('change', render)
+      render()
+    </script>
+  </body>
+</html>

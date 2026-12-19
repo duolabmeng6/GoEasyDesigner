@@ -4,8 +4,17 @@
     <select v-if="options" :value="item[prop]" :aria-label="label" @change="choose">
       <option v-for="[value, title] in options" :key="value" :value="value">{{ title }}</option>
     </select>
+    <button
+      v-else-if="area && !expanded && Array.isArray(item[prop]) && item[prop].length > LONG_LIST"
+      class="list-toggle"
+      @click="expand"
+    >
+      编辑 {{ item[prop].length.toLocaleString() }} 行
+      <Pencil :size="13" />
+    </button>
     <textarea
       v-else-if="area"
+      ref="editor"
       :value="rendered"
       :rows="area"
       :placeholder="placeholder"
@@ -43,7 +52,9 @@
 </template>
 
 <script setup>
-import {computed, inject} from 'vue'
+import {computed, inject, nextTick, ref} from 'vue'
+import {Pencil} from '@lucide/vue'
+import {LONG_LIST} from '../core/editing.js'
 import {studioKey} from '../core/studio.js'
 
 const {prop, label, options, area, placeholder, min, max} = defineProps([
@@ -57,6 +68,13 @@ const {prop, label, options, area, placeholder, min, max} = defineProps([
 ])
 const s = inject(studioKey)
 const item = computed(() => s.active)
+const editor = ref()
+const expanded = ref(false)
+async function expand() {
+  expanded.value = true
+  await nextTick()
+  editor.value?.focus()
+}
 const immediate = computed(() => prop !== 'name' && !(prop === 'text' && item.value.type === 'window'))
 const rendered = computed(() => {
   const value = item.value[prop]

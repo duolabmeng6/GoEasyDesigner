@@ -6,7 +6,9 @@
         <button :aria-pressed="s.inspector === 'events'" @click="s.inspector = 'events'">事件</button>
       </div>
     </div>
-    <div :key="item.id" class="side-scroll inspector">
+    <!-- List controls own an expandable editor. Other controls of the same
+         type can reuse their field elements when selection moves. -->
+    <div :key="item.rows || item.items ? 'list-' + item.id : item.type" class="side-scroll inspector">
       <header class="inspector-heading">
         <span class="type-icon"><component :is="typeIcons[item.type]" :size="17" /></span>
         <strong>{{ s.ids.length > 1 ? '已选择 ' + s.ids.length + ' 项' : controls[item.type].label }}</strong>
@@ -182,7 +184,14 @@
                 :label="item.type === 'tree' ? '节点 · 两个空格表示下一级' : '项目 · 每行一项'"
                 :area="5"
               />
+              <ListSelection
+                v-if="item.items.length > LONG_LIST"
+                label="选中项"
+                :items="item.items"
+                :allow-none="['tree', 'menu', 'toolbar'].includes(item.type)"
+              />
               <Field
+                v-else
                 prop="value"
                 label="选中项"
                 :options="choices(item.items, ['tree', 'menu', 'toolbar'].includes(item.type))"
@@ -191,7 +200,14 @@
             <template v-if="item.type === 'table'">
               <Field prop="columns" label="列标题 · 每行一列" :area="3" />
               <Field prop="rows" label="行数据 · 使用 | 分隔各列" :area="5" />
+              <ListSelection
+                v-if="item.rows.length > LONG_LIST"
+                label="选中行"
+                :items="item.rows"
+                :allow-none="true"
+              />
               <Field
+                v-else
                 prop="value"
                 label="选中行"
                 :options="
@@ -276,6 +292,8 @@ import {functionsIn} from '../core/events.js'
 import {typeIcons} from '../core/icons.js'
 import {studioKey, themes} from '../core/studio.js'
 import Field from './Field.vue'
+import {LONG_LIST} from '../core/editing.js'
+import ListSelection from './ListSelection.vue'
 import ColorWell from './ColorWell.vue'
 
 const s = inject(studioKey)

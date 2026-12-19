@@ -1,16 +1,14 @@
-import {computed, nextTick, reactive, watch} from 'vue'
+import {computed, nextTick, reactive, shallowRef, toRaw, watch} from 'vue'
 import {
   ROOT,
   controls,
   newWindow,
-  getControl,
+  indexDesign,
   copy,
   children,
-  descendants,
-  isParent,
+  subtreeIds,
   isIdentifier,
-  clamp,
-  validateDesign
+  clamp
 } from '../../window/src/model.js'
 import {ensureHandler, missingHandlers} from './events.js'
 import {addControl, setFrame, changeParent, reorder, collect, paste, snapshotHistory} from './editing.js'
@@ -24,6 +22,7 @@ export function createStudio(bridge) {
     platform: bridge.platform,
     theme: localStorage.getItem('appearance') || 'system',
     ready: false,
+    transforming: false,
     busy: '',
     running: false,
     modal: null,
@@ -59,11 +58,16 @@ export function createStudio(bridge) {
   let messageTimer
   let unsubscribe
   let pending
-  const initial = reactive({json: '', code: ''})
-
-  s.selected = computed(() => s.ids.map(id => getControl(s.design, id)).filter(Boolean))
+  const savedCode = shallowRef('')
+  const designDirty = shallowRef(false)
+  const tree = computed(() => indexDesign(s.design))
+  const get = id => tree.value.byId.get(id)
+  s.tree = tree
+  s.selected = computed(() => s.ids.map(get).filter(Boolean))
   s.active = computed(() => s.selected.at(-1) || s.design.window)
-  s.dirty = computed(() => s.ready && (initial.code !== s.code || initial.json !== JSON.stringify(s.design)))
+  // History owns the last committed document. A pointer gesture marks it dirty
+  // immediately, then commits once on release, including a return to the origin.
+  s.dirty = computed(() => s.ready && (s.transforming || savedCode.value !== s.code || designDirty.value))
   s.isMac = s.platform === 'darwin'
 
   function log(text, error = false) {
@@ -108,29 +112,31 @@ export function createStudio(bridge) {
     pending = undefined
   }
   function historyState() {
+    designDirty.value = history.dirty
+    s.transforming = false
     s.canUndo = history.undoable
     s.canRedo = history.redoable
   }
-  function commit(key) {
-    history.commit(s.design, key)
+  function commit(key, single) {
+    history.commit(s.design, key, s.transforming ? undefined : single)
     historyState()
   }
   function step(offset) {
     if (!history || s.mode !== 'design') return
     s.design = history.step(offset)
-    s.ids = s.ids.filter(id => getControl(s.design, id))
+    s.ids = s.ids.filter(get)
     if (!s.ids.length) s.ids = [ROOT]
     historyState()
   }
   function select(id, multi = false) {
-    const node = getControl(s.design, id)
+    const node = get(id)
     if (!node) return
     if (multi && id !== ROOT && node.parent === s.active.parent && node.page === s.active.page) {
       s.ids = s.ids.includes(id) ? s.ids.filter(value => value !== id) : [...s.ids, id]
       if (!s.ids.length) s.ids = [ROOT]
     } else s.ids = [id]
-    for (let item = node; item.parent; item = getControl(s.design, item.parent)) {
-      const parent = getControl(s.design, item.parent)
+    for (let item = node; item.parent; item = get(item.parent)) {
+      const parent = get(item.parent)
       if (parent.type === 'tabs' && parent.value !== item.page) {
         parent.value = item.page
         commit()
@@ -151,19 +157,19 @@ export function createStudio(bridge) {
   }
   function remove() {
     if (s.mode !== 'design' || s.active.id === ROOT) return
-    const ids = new Set(s.ids.flatMap(id => [...descendants(s.design, id)]))
-    s.design.controls = s.design.controls.filter(item => !ids.has(item.id))
+    const ids = subtreeIds(tree.value, s.ids)
+    s.design.controls = toRaw(s.design.controls).filter(item => !ids.has(item.id))
     select(ROOT)
     commit()
   }
   function copySelected() {
-    if (s.active.id !== ROOT) clipboard = collect(s.design, s.ids)
+    if (s.active.id !== ROOT) clipboard = collect(s.design, s.ids, tree.value)
   }
   function pasteControls() {
     if (!clipboard.length) return
     try {
       s.ids = paste(s.design, clipboard)
-      clipboard = collect(s.design, s.ids)
+      clipboard = collect(s.design, s.ids, tree.value)
       commit()
     } catch (error) {
       fail(error)
@@ -188,10 +194,10 @@ export function createStudio(bridge) {
           message('名称已更改，请核对代码中的 组件.' + item.name)
       }
       if (key === 'text' && item.type === ROOT && !value.trim()) throw new Error('窗口标题不能为空')
-      if (key === 'parent') changeParent(s.design, item, value)
+      if (key === 'parent') changeParent(s.design, item, value, tree.value)
       else if (['x', 'y', 'width', 'height'].includes(key)) {
         if (!Number.isFinite(value)) throw new Error('请输入有效数字')
-        setFrame(s.design, item, {[key]: value})
+        setFrame(s.design, item, {[key]: value}, tree.value)
       } else if (key === 'items' || key === 'rows') {
         if (key === 'items' && !value.length) throw new Error('请至少保留一项')
         if (item.type === 'tabs' && children(s.design, item.id).some(child => child.page >= value.length)) {
@@ -224,7 +230,17 @@ export function createStudio(bridge) {
             })
         }
       }
-      commit(item.id + '-' + keyForHistory)
+      const isolated = [
+        'text',
+        'placeholder',
+        'name',
+        'color',
+        'background',
+        'accent',
+        'disabled',
+        'hidden'
+      ].includes(key)
+      commit(item.id + '-' + keyForHistory, isolated ? item : undefined)
       return true
     } catch (error) {
       fail(error)
@@ -232,7 +248,7 @@ export function createStudio(bridge) {
     }
   }
   function arrange(action) {
-    const parent = getControl(s.design, s.active.parent)
+    const parent = get(s.active.parent)
     if (!parent) return
     if (action === 'front' || action === 'back') reorder(s.design, s.active, action === 'front')
     else {
@@ -248,22 +264,24 @@ export function createStudio(bridge) {
           : ['right', 'bottom'].includes(action)
             ? end - item[length]
             : (start + end - item[length]) / 2
-        setFrame(s.design, item, {[key]: point})
+        setFrame(s.design, item, {[key]: point}, tree.value)
       }
     }
     commit()
   }
   function setMode(mode) {
-    if (mode === 'preview') s.preview = copy(s.design)
+    s.preview = mode === 'preview' ? copy(toRaw(s.design)) : null
     s.mode = mode
   }
   function editEvent(item, key = controls[item.type].events[0]) {
     try {
       const result = ensureHandler(s.code, item, key)
       select(item.id)
-      item.events[key] = result.name
+      if (item.events[key] !== result.name) {
+        item.events[key] = result.name
+        commit(undefined, item)
+      }
       s.code = result.code
-      commit()
       setMode('code')
       s.codeFocus = {offset: result.offset}
     } catch (error) {
@@ -274,7 +292,7 @@ export function createStudio(bridge) {
   function setBinding(key, name) {
     if (name) s.active.events[key] = name
     else delete s.active.events[key]
-    commit()
+    commit(undefined, s.active)
   }
   function zoomTo(value) {
     if (value === 'fit') s.fit = true
@@ -285,17 +303,18 @@ export function createStudio(bridge) {
   }
   function load(result, {restore = false} = {}) {
     if (!result) return
-    const id = restore ? s.active.id : result.design.controls.find(item => item.type === 'button')?.id
-    Object.assign(s, result)
+    const {json, ...project} = result
+    const design = JSON.parse(json)
+    const id = restore ? s.active.id : design.controls.find(item => item.type === 'button')?.id
+    Object.assign(s, project, {design})
     s.revision++
-    initial.json = JSON.stringify(s.design)
-    initial.code = s.code
+    history = snapshotHistory(s.design)
+    savedCode.value = s.code
     s.external = false
     s.buildResult = null
-    s.preview = restore && s.mode === 'preview' ? copy(s.design) : null
-    history = snapshotHistory(s.design)
+    s.preview = restore && s.mode === 'preview' ? copy(toRaw(s.design)) : null
     historyState()
-    s.ids = [getControl(s.design, id) ? id : ROOT]
+    s.ids = [get(id) ? id : ROOT]
     if (!restore) {
       s.mode = 'design'
       s.sidebar = 'library'
@@ -321,7 +340,9 @@ export function createStudio(bridge) {
     return true
   }
   function snapshot() {
-    return {design: copy(validateDesign(s.design)), code: s.code}
+    // Cross contextBridge once with a string instead of cloning thousands of objects.
+    // The main process still validates the parsed model before writing anything.
+    return {json: JSON.stringify(toRaw(s.design)), code: s.code}
   }
   async function newProject(isCopy = false) {
     if (!isCopy && !(await leaveCurrent())) return false
@@ -380,11 +401,14 @@ export function createStudio(bridge) {
   async function save(force = false, quiet = false) {
     if (!s.dir) return newProject(true)
     const result = await request('保存项目', async () => {
+      if (s.transforming) commit()
       const data = snapshot()
+      const markSaved = history.beginSave()
       const result = await bridge.save(data, force)
       if (!result.conflict) {
-        initial.code = data.code
-        initial.json = JSON.stringify(data.design)
+        markSaved()
+        savedCode.value = data.code
+        designDirty.value = history.dirty
         s.external = false
         if (!quiet) message('已保存')
       }
@@ -474,7 +498,8 @@ export function createStudio(bridge) {
       if (delta && s.active.id !== ROOT) {
         const [dx, dy] = delta.map(n => n * (event.shiftKey ? 10 : 1))
         action = () => {
-          for (const item of s.selected) setFrame(s.design, item, {x: item.x + dx, y: item.y + dy})
+          for (const item of s.selected)
+            setFrame(s.design, item, {x: item.x + dx, y: item.y + dy}, tree.value)
           commit('nudge-' + s.ids.join(','))
         }
       }
@@ -542,12 +567,12 @@ export function createStudio(bridge) {
     open,
     reload,
     reveal: which => bridge.reveal(which).catch(fail),
-    get: id => getControl(s.design, id),
+    get,
     parentChoices: item => {
-      const blocked = descendants(s.design, item.id)
-      return [s.design.window, ...s.design.controls].filter(
-        node => isParent(node.type) && !blocked.has(node.id)
-      )
+      const index = tree.value
+      if (!index.byParent.has(item.id)) return index.parents.filter(node => node !== item)
+      const blocked = subtreeIds(index, [item.id])
+      return index.parents.filter(node => !blocked.has(node.id))
     }
   })
 }

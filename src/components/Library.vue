@@ -98,13 +98,13 @@
       </section>
       <p v-if="!matches.length" class="side-empty">没有匹配的控件</p>
     </div>
-    <div v-else class="side-scroll layer-list">
+    <RowList v-else v-slot="{rows}" class="layer-list" :rows="layers" :reset="search">
       <p v-if="!layers.length" class="side-empty">没有匹配的图层</p>
       <div
-        v-for="{node, depth, foldable} in layers"
+        v-for="{node, depth, foldable} in rows"
         :key="node.id"
         class="layer-row"
-        :class="{chosen: s.ids.includes(node.id), muted: node.hidden}"
+        :class="{chosen: selected.has(node.id), muted: node.hidden}"
         :style="{paddingLeft: depth * 13 + 3 + 'px'}"
         @click="s.select(node.id, $event.shiftKey)"
         @dblclick="s.editEvent(node)"
@@ -124,7 +124,7 @@
           <component :is="node.hidden ? EyeOff : Eye" :size="14" />
         </button>
       </div>
-    </div>
+    </RowList>
     <div class="side-footer">
       <button title="打开项目目录" :disabled="!s.dir" @click="s.reveal('project')">
         <FolderOpen :size="15" />
@@ -153,9 +153,10 @@ import {
   Search,
   Share
 } from '@lucide/vue'
-import {children, controls, groups, isParent, ROOT} from '../../window/src/model.js'
+import {controls, groups, isParent, ROOT} from '../../window/src/model.js'
 import {studioKey} from '../core/studio.js'
-import {initials, fullPinyin} from '../core/events.js'
+import {searchKeys} from '../core/events.js'
+import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
 
 const s = inject(studioKey)
@@ -175,34 +176,38 @@ function toggle(key) {
   if (set.has(key)) set.delete(key)
   else set.add(key)
 }
-function match(label, type) {
-  const query = search.value.trim().toLowerCase()
-  return (
-    !query ||
-    label.toLowerCase().includes(query) ||
-    type.includes(query) ||
-    initials(label).includes(query) ||
-    fullPinyin(label).includes(query)
-  )
+const selected = computed(() => new Set(s.ids))
+const query = computed(() => search.value.trim().toLowerCase())
+function match({lower, short, full}, type) {
+  const term = query.value
+  return lower.includes(term) || type.includes(term) || short.includes(term) || full.includes(term)
 }
 const matches = computed(() =>
   groups
     .map(group => ({
       ...group,
-      types: group.types.filter(type => match(controls[type].label, type))
+      types: group.types.filter(type => !query.value || match(searchKeys(controls[type].label), type))
     }))
     .filter(group => group.types.length)
 )
-const layers = computed(() => {
+const searching = computed(() => !!query.value)
+const hierarchy = computed(() => {
   const result = []
+  const {byParent} = s.tree
   function visit(node, depth) {
-    const items = children(s.design, node.id)
-    if (match(node.name, node.type)) result.push({node, depth, foldable: items.length > 0})
-    if (!search.value && collapsed.value.has(node.id)) return
-    for (const item of items.reverse()) visit(item, depth + 1)
+    const items = byParent.get(node.id)
+    result.push({node, depth, foldable: !!items})
+    if (!items || (!searching.value && collapsed.value.has(node.id))) return
+    for (let i = items.length - 1; i >= 0; i--) visit(items[i], depth + 1)
   }
   visit(s.design.window, 0)
   return result
+})
+const names = computed(() => hierarchy.value.map(({node}) => searchKeys(node.name)))
+const layers = computed(() => {
+  if (!query.value) return hierarchy.value
+  const keys = names.value
+  return hierarchy.value.filter(({node}, index) => match(keys[index], node.type))
 })
 function insert(type) {
   const parent = isParent(s.active.type) ? s.active.id : s.active.parent

@@ -180,9 +180,23 @@
 .surface-wrap > .kit-surface {
   border-radius: 0 0 14px 14px;
 }
-.surface-wrap.is-dragging,
-.surface-wrap.is-dragging * {
-  cursor: grabbing !important;
+.surface-wrap.is-dragging::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  cursor: grabbing;
+}
+.group-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  fill: none;
+  stroke: var(--blue-solid);
+  stroke-width: 1.5;
 }
 .empty-canvas {
   position: absolute;

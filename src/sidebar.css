@@ -47,6 +47,7 @@
 }
 .side-scroll {
   overflow: auto;
+  overflow-anchor: none;
   flex: 1;
   padding: 0 14px 15px;
 }
@@ -494,6 +495,47 @@
 .event-row select {
   padding-left: 4px;
   text-overflow: ellipsis;
+}
+.field .list-toggle,
+.list-choices button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 0 7px;
+  height: 30px;
+  width: 100%;
+  color: var(--text);
+  border-radius: 6px;
+}
+.list-toggle {
+  justify-content: space-between;
+  background: var(--field);
+}
+.list-toggle span,
+.list-choices button {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-toggle svg {
+  flex: none;
+}
+.list-selection input[type='search'] {
+  flex: none;
+}
+.list-choices {
+  flex: none;
+  height: 150px;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--field);
+}
+.list-choices button[aria-pressed='true'],
+.list-choices button:hover,
+.list-toggle:hover {
+  background: var(--selected);
 }
 .native-toggle {
   appearance: none;

@@ -4,7 +4,7 @@
 
 这是 GoEasyDesigner 的 `ElectronDesigner` 分支。设计器、控件、模板和示例统一使用 Electron 45.8.2、Vue 3.5.48 和 JavaScript。桌面交付面向 macOS 与 Windows，Linux 用于开发验证。这个分支使用新的 `design.json` 格式，旧版设计文件请在 [main 分支](https://github.com/duolabmeng6/GoEasyDesigner/tree/main) 中打开。
 
-[下载已验证的桌面包](docs/VERIFICATION.md#实测环境与下载) · [使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md)
+[下载已验证的桌面包](docs/VERIFICATION.md#实测环境与下载) · [使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md) · [性能实测与复现](docs/PERFORMANCE.md)
 
 ![浅色外观下的问候卡片设计界面](docs/screens/studio-light.png)
 
@@ -50,6 +50,8 @@ pnpm run dev
 | --- | --- |
 | `pnpm run check` | 检查格式、ESLint、项目和事件测试，构建设计器与控件 |
 | `pnpm run test:e2e` | 用实际 Electron 窗口测试开发构建，需要图形桌面 |
+| `pnpm run bench --rounds 5` | 构建当前版，在隔离目录测量小、中、大项目和万行数据窗口 |
+| `pnpm run bench:compare --baseline ../ed-before` | 顺序执行两个已构建版本，输出原始样本和离线[性能报告](docs/PERFORMANCE.md) |
 | `pnpm run demo` | 将可编辑的独立问候项目生成到 `out/HelloWindow`，同名目录已存在时退出并保留内容 |
 | `pnpm run package:all` | 在 `release/` 中打包当前系统的设计器和独立示例 |
 | `pnpm run test:packaged` | 启动整包并测试新建、保存重开、运行停止、离线打包与独立启动 |

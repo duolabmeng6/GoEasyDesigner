@@ -14,9 +14,9 @@
       v-for="item in roots"
       :key="item.id"
       :item
-      :design
       :editing
-      :active-id
+      :children-of="childrenOf"
+      :is-active
       @action="(...args) => emit('action', ...args)"
     />
   </div>
@@ -24,12 +24,14 @@
 
 <script setup>
 import {computed} from 'vue'
-import {children, ROOT} from './model.js'
+import {indexDesign, ROOT} from './model.js'
 import KitNode from './KitNode.vue'
 import './controls.css'
 
-const {design, editing = false, activeId = ''} = defineProps(['design', 'editing', 'activeId'])
+const {design, editing = false, isActive, tree} = defineProps(['design', 'editing', 'isActive', 'tree'])
 const emit = defineEmits(['action'])
 const win = computed(() => design.window)
-const roots = computed(() => children(design, ROOT))
+const index = computed(() => tree ?? indexDesign(design))
+const childrenOf = id => index.value.byParent.get(id) ?? []
+const roots = computed(() => childrenOf(ROOT))
 </script>

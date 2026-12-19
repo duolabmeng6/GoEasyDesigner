@@ -77,7 +77,14 @@
             @contextmenu="showMenu"
           >
             <KitSurface v-if="preview" :design="s.preview" key="preview" />
-            <KitSurface v-else :design="s.design" :editing="true" :active-id="s.active.id" key="design" />
+            <KitSurface
+              v-else
+              :design="s.design"
+              :editing="true"
+              :is-active="isActive"
+              :tree="s.tree"
+              key="design"
+            />
             <template v-if="!preview">
               <div v-if="!s.design.controls.length && !ghost" class="empty-canvas">
                 <MousePointer2 :size="25" />
@@ -86,24 +93,19 @@
               <div v-if="ghost" class="drop-ghost" :style="styleRect(ghost)">
                 {{ controls[ghost.type].label }}
               </div>
-              <div
-                v-for="item in outlines"
-                :key="item.id"
-                :style="styleRect(item)"
-                class="selection-outline"
-                :class="{moving: dragging}"
-              >
-                <template v-if="s.selected.length === 1">
-                  <span
-                    v-for="edge in handles"
-                    :key="edge"
-                    class="handle"
-                    :class="'handle-' + edge"
-                    :data-resize="edge"
-                    @pointerdown.stop.prevent="startResize($event, edge)"
-                  ></span>
-                  <span v-if="dragging" class="frame-hint">{{ frameHint }}</span>
-                </template>
+              <svg v-if="s.selected.length > 1" class="group-outline" aria-hidden="true">
+                <path :d="groupPath" />
+              </svg>
+              <div v-else-if="s.active.id !== ROOT" :style="styleRect(outline)" class="selection-outline">
+                <span
+                  v-for="edge in handles"
+                  :key="edge"
+                  class="handle"
+                  :class="'handle-' + edge"
+                  :data-resize="edge"
+                  @pointerdown.stop.prevent="startResize($event, edge)"
+                ></span>
+                <span v-if="dragging" class="frame-hint">{{ frameHint }}</span>
               </div>
               <i v-if="guides.x != null" class="guide vertical" :style="{left: guides.x + 'px'}"></i>
               <i v-if="guides.y != null" class="guide horizontal" :style="{top: guides.y + 'px'}"></i>
@@ -172,7 +174,7 @@
 </template>
 
 <script setup>
-import {computed, inject, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref, toRaw, watch} from 'vue'
 import {
   AppWindow,
   BringToFront,
@@ -194,7 +196,6 @@ import {
 import KitSurface from '../../window/src/KitSurface.vue'
 import {
   absolutePosition,
-  children,
   clamp,
   constrain,
   controlBounds,
@@ -211,6 +212,9 @@ const viewport = ref()
 const surface = ref()
 const preview = computed(() => s.mode === 'preview')
 const win = computed(() => s.design.window)
+// A selection change matters to hidden controls only. Passing a stable predicate
+// lets Vue track that dependency in those controls instead of updating every node.
+const isActive = item => s.active === item
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const dragging = ref(false)
 const frameHint = ref('')
@@ -218,9 +222,21 @@ const guides = ref({})
 const ghost = ref(null)
 const marquee = ref(null)
 const context = ref(null)
-const outlines = computed(() =>
-  s.selected.filter(item => item.id !== ROOT).map(item => ({...item, ...absolutePosition(s.design, item)}))
-)
+const outline = computed(() => ({
+  width: s.active.width,
+  height: s.active.height,
+  ...absolutePosition(s.design, s.active, s.tree)
+}))
+// One path keeps a large marquee from mounting thousands of overlay elements.
+const groupPath = computed(() => {
+  let path = ''
+  const {design, tree} = s
+  for (const item of s.selected) {
+    const {x, y} = item.parent === ROOT ? item : absolutePosition(design, item, tree)
+    path += `M${x} ${y}h${item.width}v${item.height}H${x}Z`
+  }
+  return path
+})
 const styleRect = ({x, y, width, height}) => ({
   left: x + 'px',
   top: y + 'px',
@@ -229,8 +245,9 @@ const styleRect = ({x, y, width, height}) => ({
 })
 
 function fit() {
-  if (!s.fit || !viewport.value) return
+  if (!s.fit || !viewport.value || s.mode === 'code') return
   const {clientWidth, clientHeight} = viewport.value
+  if (!clientWidth || !clientHeight) return
   const scale = Math.min(
     1,
     (clientWidth - 90) / win.value.width,
@@ -239,7 +256,12 @@ function fit() {
   s.zoom = Math.max(0.1, Math.floor(scale * 100) / 100)
 }
 const observer = new ResizeObserver(fit)
-watch(() => [win.value.width, win.value.height, s.fit, s.mode], fit, {flush: 'post'})
+// v-show changes the code pane in its updated hook. Measure after that hook
+// so the canvas never fits to half the available height during a mode change.
+watch(
+  () => [win.value.width, win.value.height, s.fit, s.mode],
+  () => nextTick(fit)
+)
 onMounted(() => {
   observer.observe(viewport.value)
   document.addEventListener('pointerdown', closeMenu)
@@ -266,7 +288,7 @@ function placement(event) {
   const pt = localPoint(event)
   const item = hit(event)
   const parent = isParent(item.type) ? item : s.get(item.parent)
-  const origin = absolutePosition(s.design, parent)
+  const origin = absolutePosition(s.design, parent, s.tree)
   const {width, height} = controls[type]
   const rect = {x: pt.x - origin.x - width / 2, y: pt.y - origin.y - height / 2, type, width, height}
   constrain(rect, parent)
@@ -319,11 +341,13 @@ function showMenu(event) {
 let stopTracking = () => {}
 function track(start, onMove, onEnd) {
   stopTracking()
+  const design = s.design
   const id = start.pointerId
   const origin = localPoint(start)
   let moved = false
   const move = event => {
     if (event.pointerId !== id) return
+    if (s.design !== design || s.mode !== 'design') return finish()
     const pt = localPoint(event)
     const dx = Math.round(pt.x - origin.x)
     const dy = Math.round(pt.y - origin.y)
@@ -334,20 +358,29 @@ function track(start, onMove, onEnd) {
   const up = event => {
     if (event.pointerId !== id) return
     stopTracking()
-    if (moved) onEnd()
   }
-  stopTracking = () => {
+  function finish() {
+    stopTracking = () => {}
+    window.removeEventListener('blur', finish)
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     window.removeEventListener('pointercancel', up)
     guides.value = {}
     dragging.value = false
     marquee.value = null
+    if (moved && s.design === design) onEnd()
   }
+  stopTracking = finish
+  window.addEventListener('blur', finish)
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', up)
 }
+
+watch(
+  () => [s.design, s.mode],
+  () => stopTracking()
+)
 
 function pointerDown(event) {
   if (preview.value || event.button !== 0) return
@@ -367,15 +400,23 @@ function pointerDown(event) {
           height: Math.abs(dy)
         }
         marquee.value = rect
-        const selection = children(s.design, ROOT).filter(
-          node =>
+        // Hit testing is a one-off read. Avoid creating subscriptions to every frame.
+        const selection = []
+        for (const node of toRaw(s.design).controls) {
+          if (
+            node.parent === ROOT &&
             !node.hidden &&
             node.x < rect.x + rect.width &&
             node.x + node.width > rect.x &&
             node.y < rect.y + rect.height &&
             node.y + node.height > rect.y
-        )
-        s.ids = selection.length ? selection.map(node => node.id) : [ROOT]
+          )
+            selection.push(node.id)
+        }
+        if (!selection.length) selection.push(ROOT)
+        const current = toRaw(s.ids)
+        if (selection.length !== current.length || selection.some((id, i) => id !== current[i]))
+          s.ids = selection
       },
       () => {}
     )
@@ -387,7 +428,7 @@ function pointerDown(event) {
   }
   if (!s.ids.includes(item.id)) s.select(item.id)
   if (item.type === 'tabs') {
-    const origin = absolutePosition(s.design, item)
+    const origin = absolutePosition(s.design, item, s.tree)
     if (start.y < origin.y + 38) {
       const index = Math.floor(((start.x - origin.x) / item.width) * item.items.length)
       s.change('value', clamp(index, 0, item.items.length - 1))
@@ -395,46 +436,39 @@ function pointerDown(event) {
   }
   const group = s.selected.map(node => ({node, x: node.x, y: node.y}))
   const parent = s.get(item.parent)
-  const origin = absolutePosition(s.design, parent)
-  const other = children(s.design, parent.id, item.page).filter(
-    node => !node.hidden && !s.ids.includes(node.id)
-  )
-  const xLines = [
-    0,
-    parent.width / 2,
-    parent.width,
-    ...other.flatMap(node => [node.x, node.x + node.width / 2, node.x + node.width])
-  ]
-  const yLines = [
-    0,
-    parent.height / 2,
-    parent.height,
-    ...other.flatMap(node => [node.y, node.y + node.height / 2, node.y + node.height])
-  ]
+  const origin = absolutePosition(s.design, parent, s.tree)
+  const left = Math.min(...group.map(v => v.x))
+  const right = Math.max(...group.map(v => v.x + v.node.width))
+  const top = Math.min(...group.map(v => v.y))
+  const bottom = Math.max(...group.map(v => v.y + v.node.height))
+  let lines
+  function snapLines() {
+    const x = [0, parent.width / 2, parent.width]
+    const y = [0, parent.height / 2, parent.height]
+    for (const node of s.tree.byParent.get(parent.id) ?? []) {
+      if (node === item || node.page !== item.page || node.hidden) continue
+      x.push(node.x, node.x + node.width / 2, node.x + node.width)
+      y.push(node.y, node.y + node.height / 2, node.y + node.height)
+    }
+    return {x, y}
+  }
   track(
     event,
     (dx, dy, cursor) => {
       dragging.value = true
+      s.transforming = true
       guides.value = {}
       if (s.snap && !cursor.altKey && group.length === 1) {
-        const x = snapCoordinate(group[0].x + dx, item.width, xLines, 4 / s.zoom)
-        const y = snapCoordinate(group[0].y + dy, item.height, yLines, 4 / s.zoom)
+        lines ??= snapLines()
+        const x = snapCoordinate(group[0].x + dx, item.width, lines.x, 4 / s.zoom)
+        const y = snapCoordinate(group[0].y + dy, item.height, lines.y, 4 / s.zoom)
         if (x.guide !== null) guides.value.x = origin.x + x.guide
         if (y.guide !== null) guides.value.y = origin.y + y.guide
         dx = x.value - group[0].x
         dy = y.value - group[0].y
       }
-      const top = parent.type === 'tabs' ? 38 : 0
-      dx = clamp(
-        dx,
-        -Math.min(...group.map(v => v.x)),
-        parent.width - Math.max(...group.map(v => v.x + v.node.width))
-      )
-      dy = clamp(
-        dy,
-        top - Math.min(...group.map(v => v.y)),
-        parent.height - Math.max(...group.map(v => v.y + v.node.height))
-      )
+      dx = clamp(dx, -left, parent.width - right)
+      dy = clamp(dy, (parent.type === 'tabs' ? 38 : 0) - top, parent.height - bottom)
       for (const {node, x, y} of group) {
         node.x = x + dx
         node.y = y + dy
@@ -453,6 +487,7 @@ function startResize(event, edge) {
     event,
     (dx, dy) => {
       dragging.value = true
+      s.transforming = true
       let {x, y, width, height} = start
       if (edge.includes('e')) width = clamp(width + dx, minWidth, right - x)
       if (edge.includes('s')) height = clamp(height + dy, minHeight, bottom - y)
@@ -464,7 +499,7 @@ function startResize(event, edge) {
         y = clamp(y + dy, top, start.y + height - minHeight)
         height = start.y + height - y
       }
-      setFrame(s.design, item, {x, y, width, height})
+      setFrame(s.design, item, {x, y, width, height}, s.tree)
       frameHint.value = `${width} × ${height}`
     },
     () => s.commit()
