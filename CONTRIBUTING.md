@@ -1,49 +1,53 @@
-# GoEasyDesigner 仓库开发规范
+# ElectronDesigner 开发规范
 
-维护时优先保护这条路径。用户拖入一个按钮，双击写下中文事件，改动布局、保存再打开，代码仍能定位，编译出的应用可以离开设计器独立运行。
+维护时先保护这条用户路径。用户把一个按钮拖进窗口，双击编写中文事件，调整布局后保存重开，手写代码依旧能定位，打包出的程序可以在没有设计器的电脑上启动。
 
-## 开始修改
+## 环境和日常命令
 
-从仓库根目录进入 `GoEasyDesigner/`。当前工具链是 Go 1.27.5、Wails 3.1.0、Node.js 26.15.1、pnpm 12.30.1 和 Vue 3.5.48。系统依赖见[安装说明](README.zh-Hans.md#环境安装)。
+在 `ElectronDesigner` 分支的仓库根目录工作。使用 JavaScript、Vue 单文件组件和 Electron。浏览器端和业务模块用 ES 模块，Electron 主进程与沙箱预加载脚本用 `.cjs`。依赖版本由根目录和 `window/` 两份清单与锁文件确定。
 
 ```sh
-cd GoEasyDesigner
-wails3 task check
-wails3 task demo
-cd build/HelloWindow
-wails3 build
+npm install --global pnpm@12.30.1
+pnpm install --frozen-lockfile
+pnpm exec install-electron
+pnpm run dev
 ```
 
-第一条任务执行冻结安装、前端构建、ESLint、Node 测试、Go 格式与模块检查、vet 和测试。第二条在空闲目录生成真实项目。已有同名项目会保留。若要另存，请使用设计器的新建项目菜单或 `build/bin/GoEasyDesigner --create-demo <新目录>`。
+`dev` 在启动前重建两个界面。修改主进程、预加载脚本或模板后重启。`start` 直接使用上一次构建结果。变更依赖时同步维护两份清单中共用的版本，执行 `pnpm --dir window install --lockfile-only` 更新模板锁文件。项目源码使用 UTF-8、LF、两空格缩进。使用 `pnpm run format` 统一格式。
 
-## 每类改动放在哪里
+## 修改放在哪里
 
-| 改动 | 入口 | 应保持的约定 |
-| --- | --- | --- |
-| 桌面窗口和服务 | `main.go`、`app.go` | 注册服务及生命周期。平台差异放进对应包，错误传给调用方 |
-| 项目与外部进程 | `internal/project/`、`Terminal/`、`mymodel/` | 先识别项目，再选择固定操作。每个命令只能结束一次，退出时关闭进程和文件监视 |
-| 桌面与浏览器 | `frontend/src/desktop.js`、`action/app.js` | 在桥接层集中处理 Wails 调用和事件解包。浏览器用文件导入导出，禁止静默模拟桌面成功 |
-| 编辑器与状态 | `frontend/src/core/`、`stores/`、`components/designer/` | 纯转换、状态、界面分离。核心模块不依赖 DOM、Pinia、Wails 或网络 |
-| 组件 | `frontend/src/components/boxs/<库>/<名称>/` | 同名 JS 定义默认值，同名 Vue 负责渲染，`名称Attr.vue` 负责设计器属性面板 |
-| 独立应用 | `template.go`、`TemplateProject/window/`、`TemplateProject/hello/` | 示例复用正式模板。运行时控件不依赖设计器状态，生成项目不携带属性面板或工作区路径 |
+| 目录 | 职责与约定 |
+| --- | --- |
+| `desktop/` | Electron 主窗口、文件对话框、项目激活、文件监视和生命周期。限制 IPC 到具体窗口及主框架。提供明确操作，避免开放任意路径写入、任意命令执行或完整 IPC 对象 |
+| `src/core/` | 画布几何、名称分配、历史、事件解析和工作区状态。纯数据逻辑不要依赖 Electron，桥接能力传入工作区 |
+| `src/components/` | 工具栏、控件库、图层、画布、检查器和编辑器。变更通过统一状态入口提交，保持键盘可用并提供中文无障碍名称 |
+| `window/` | 能独立构建的项目模板。设计器和实际应用共用同一个控件渲染器。模板不得从设计器代码目录导入运行时模块 |
+| `examples/` | 用户可以编辑的设计文件和中文事件脚本。复用正式模板，不复制另一套桌面核心 |
+| `scripts/` | 构建、归档、图标和验证入口。使用固定文件清单，打包时不复制用户目录和整个仓库 |
+| `tests/` | Node 单元和文件测试、真实 Electron 窗口及独立包测试。将测试项目放进隔离的临时目录 |
 
-## 文件和事件
+## 增加控件
 
-- `design.json` 保存可编辑的组件树。根窗口在数组首项，子节点在 `childComponents`。保留未知字段、组件 ID、层级、`componentName` 和 `event_*`。读取老文件时避免无条件改写。
-- `__aux_code.js` 是可再生成的索引。`comps.Win` 指向窗口，`comps.问好按钮` 指向同名控件。命名冲突必须提示，避免覆盖已有映射。示例索引由测试对照生成器。
-- `event.js` 属于用户。只在明确添加事件时修改，在 `BindWindowEvent` 内的唯一插入标记前追加。已有处理函数只定位。语法错误、标记缺失或外部编辑冲突时保留用户内容。
-- 例如 `event_click` 保存 `问好按钮被单击`，处理函数定义在 `c.问好按钮被单击`。显示语言变化不能重命名已有绑定。运行项目和加载自定义组件会执行代码，只使用可信来源。
+1. 在 `window/src/model.js` 定义稳定的类型、中文名、默认尺寸、最小尺寸、属性、事件和分组。将最常用事件放在第一项。检查文档版本、数据有效性及父级限制。
+2. 在 `KitNode.vue` 与 `controls.css` 中实现运行和设计共用的渲染。设计态应能选中和拖动，预览态允许交互，运行态才执行项目事件。核对键盘、禁用、隐藏、焦点、浅色和深色行为。
+3. 更新控件库缩略图、检查器、图层图标、`window/api.js` 和 `src/core/events.js` 的中文属性与补全。新增源码文件时同步检查 `window/package.cjs` 的两个清单。
+4. 在旅行清单或针对性的测试项目中展示控件，补充保存重开和实际交互测试，更新[格式说明](docs/FORMAT.md)。破坏已有 Electron 文档结构的变更应明确版本号和处理策略。
 
-## 代码与依赖
+## 变更检查
 
-- UTF-8、LF，缩进见根目录 `.editorconfig`。Go 交给 gofmt。前端使用 ES 模块，Vue 新组件用 `<script setup>`，避免隐式全局变量。中文领域名称和公开绑定保持一致。新增通用 JS 函数用 lowerCamelCase，组件用 PascalCase，Go 按导出语义命名。
-- 关注行为变更，避免同时重排无关文件。不要吞掉异常、屏蔽全部 Vue 警告、记录用户源码或硬编码个人路径。事件监听、文件监视、定时器和编辑器在卸载时释放。
-- 新控件从 `el/Button` 入手。同步默认值、属性、翻译、渲染和事件列表。确认双击生成默认事件，保存重开后可用，独立窗口里的事件也真正触发。
-- 直接依赖锁定明确版本。升级共享库时同时更新设计器与模板的依赖清单及两份 pnpm 锁文件。更新 Wails 时同时检查 CLI、Go 模块、前端运行库、示例和 CI。不要提交 `node_modules`、`dist`、生成的项目、二进制产物或凭据。
-- 改动设计格式时附带旧样本和往返测试。新增行为先写最小复现，再修复。修改绑定需同步 Go 方法、前端调用、帮助和相关测试。
+```sh
+pnpm run check
+pnpm run test:e2e
+pnpm run package:all
+pnpm run test:packaged
+pnpm run archive
+```
 
-## 合并和发布
+在没有物理显示器的 Linux 开发机上，需要 GTK 3、NSS、ALSA、Xvfb、Xauth、D-Bus 和中文字体。可使用 `xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run test:packaged`。保留 Electron 的沙箱与上下文隔离。
 
-一次改动围绕一个可验证的用户行为。提交说明写明变更和理由，合并说明记录命令、结果、未测平台和回退办法。触及保存、事件、模板、进程或跨端能力时，按[验收清单](GoEasyDesigner/VERIFICATION.md)跑浏览器和桌面流程。区分平台实测、交叉编译、未验证。
-
-现有发布工作流会检测提交消息中的 `发布` 字样。普通提交避免该触发词。正式发版前核对版本、发布说明、三端产物及实机结果。未经过签名、公证或平台启动的包明确标记为测试包。
+- 编辑设计文件或 JavaScript 时验证取消、冲突和异常路径。打开项目不应执行其中的代码。保留用户的手写内容、换行和事件函数。
+- 变更模板时，另用 `node scripts/demo.mjs <空闲父目录> <名称>` 生成独立项目，在生成目录冻结安装并执行 `pnpm run package`。验证它不依赖仓库的 `node_modules`。
+- 需要更新图标时编辑 `assets/*.svg`，安装 Inkscape 与 ImageMagick 后执行 `pnpm run icons`。日常构建直接使用仓库中已生成的图标。
+- 说明每个系统实际运行了哪些步骤、哪些调用用了自动响应、签名状态和已知问题。交叉打包应单独标注。将可执行包、录像、用户项目和机器私有配置放在源码仓库外。
+- GitHub Actions 只负责本分支的构建、验证与归档。公开发布、证书签名、版本标签和合并另行决定。

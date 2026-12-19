@@ -1,6 +1,0 @@
-services:
-  goeasy:
-    container_name: goeasy
-    build: .
-    ports:
-      - "3005:80"

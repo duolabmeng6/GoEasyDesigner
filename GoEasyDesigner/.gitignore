@@ -1,6 +1,0 @@
-build/bin
-node_modules
-frontend/dist
-
-/designer_windows.syso
-/build/HelloWindow/

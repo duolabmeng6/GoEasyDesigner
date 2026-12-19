@@ -1,0 +1,30 @@
+const {contextBridge, ipcRenderer} = require('electron')
+
+function invoke(channel) {
+  return async (...args) => {
+    const result = await ipcRenderer.invoke('studio:' + channel, ...args)
+    if (!result.ok) throw new Error(result.message)
+    return result.data
+  }
+}
+
+contextBridge.exposeInMainWorld('studio', {
+  platform: process.platform,
+  start: invoke('start'),
+  chooseParent: invoke('choose-parent'),
+  create: invoke('create'),
+  open: invoke('open'),
+  reload: invoke('reload'),
+  save: invoke('save'),
+  run: invoke('run'),
+  stop: invoke('stop'),
+  build: invoke('build'),
+  reveal: invoke('reveal'),
+  appearance: invoke('appearance'),
+  markDirty: value => ipcRenderer.send('studio:dirty', Boolean(value)),
+  onEvent: callback => {
+    const listener = (_event, data) => callback(data)
+    ipcRenderer.on('studio:event', listener)
+    return () => ipcRenderer.off('studio:event', listener)
+  }
+})

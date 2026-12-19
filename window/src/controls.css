@@ -1,0 +1,445 @@
+/* The canvas and the shipped application share all of these metrics. */
+.kit-surface {
+  color-scheme: light;
+  --accent: #007aff;
+  --tint: color-mix(in srgb, var(--accent) 16%, transparent);
+  --paper: #fff;
+  --ink: #1c1c1e;
+  --subtle: #71717a;
+  --stroke: #0002;
+  --well: #7676801e;
+  --fill: #fff;
+  --edge: 0 1px 2px #0000000b, 0 0 0 0.6px #0002;
+  --secondary: linear-gradient(#fff, #f6f6f8);
+  --track: #dedee3;
+  --switch: #34c759;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    14px/1.35 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  box-sizing: border-box;
+}
+.kit-surface[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .kit-surface[data-theme='system'] {
+    color-scheme: dark;
+  }
+}
+.kit-surface {
+  --paper: light-dark(#fff, #202023);
+  --ink: light-dark(#1c1c1e, #f4f4f6);
+  --subtle: light-dark(#73737e, #aeaeb6);
+  --stroke: light-dark(#0002, #fff3);
+  --well: light-dark(#7676801e, #aaaabb27);
+  --fill: light-dark(#fff, #3a3a3e);
+  --secondary: linear-gradient(light-dark(#fff, #555559), light-dark(#f7f7fa, #45454a));
+  --track: light-dark(#dedee3, #55555b);
+}
+.kit-surface *,
+.kit-surface *::after,
+.kit-surface *::before {
+  box-sizing: border-box;
+}
+.kit-node {
+  position: absolute;
+}
+.kit-node.is-disabled {
+  opacity: 0.46;
+}
+.kit-node.is-ghost {
+  opacity: 0.4;
+}
+.kit-node.is-raised {
+  z-index: 20;
+}
+.kit-face,
+.kit-container,
+.kit-tabs,
+.kit-select,
+.kit-menu {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.kit-surface button,
+.kit-surface input,
+.kit-surface textarea,
+.kit-surface select {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.kit-surface button,
+.kit-surface select {
+  cursor: default;
+}
+.kit-surface :focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: 1px;
+}
+.kit-surface button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.kit-surface button span,
+.kit-choice span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.kit-surface svg {
+  flex-shrink: 0;
+}
+.kit-surface .kit-button,
+.kit-surface .kit-select select {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: var(--secondary);
+  box-shadow: var(--edge);
+  font-weight: 500;
+  transition: filter 0.1s;
+}
+.kit-surface .kit-button.primary,
+.kit-surface .kit-button.destructive {
+  color: white;
+  background: linear-gradient(color-mix(in srgb, var(--accent), white 9%), var(--accent));
+  box-shadow:
+    0 1px 2px #0001,
+    inset 0 0.5px 0 #ffffff42,
+    inset 0 0 0 0.5px #0001;
+}
+.kit-surface .kit-button.destructive {
+  --accent: #ff3b30;
+}
+.kit-surface .kit-button.plain {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+.kit-surface .kit-button:hover {
+  filter: brightness(1.04);
+}
+.kit-surface .kit-button:active {
+  filter: brightness(0.89);
+}
+.kit-label {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: pre-wrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.kit-label span {
+  width: 100%;
+}
+.kit-surface .kit-field {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: var(--fill);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 1px 2px #0000000a inset;
+  user-select: text;
+  resize: none;
+  outline: 0;
+}
+.kit-surface .kit-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.kit-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+.kit-choice input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.kit-choice span {
+  pointer-events: none;
+}
+.kit-choice .kit-indicator {
+  width: 17px;
+  height: 17px;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--fill);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 1px 2px #0001;
+  color: white;
+}
+.kit-choice input:focus-visible + .kit-indicator {
+  outline: 3px solid var(--tint);
+  outline-offset: 1px;
+}
+.kit-choice input:checked + .kit-indicator {
+  background: var(--accent);
+  border-color: transparent;
+}
+.kit-choice.radio .kit-indicator {
+  border-radius: 50%;
+}
+.kit-choice.radio input:checked + .kit-indicator::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: white;
+}
+.kit-choice.toggle .kit-indicator {
+  display: flex;
+  padding: 2px;
+  width: 40px;
+  height: 24px;
+  background: var(--track);
+  border-radius: 20px;
+  transition: background 0.16s;
+  border: 0;
+  box-shadow: none;
+}
+.kit-choice.toggle .kit-indicator::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 3px #0003,
+    0 0 0 0.5px #0001;
+  transition: transform 0.18s;
+}
+.kit-choice.toggle input:checked + .kit-indicator {
+  background: var(--switch);
+}
+.kit-choice.toggle input:checked + .kit-indicator::before {
+  transform: translateX(16px);
+}
+.kit-surface .kit-select select {
+  appearance: none;
+  padding-right: 29px;
+  text-overflow: ellipsis;
+}
+.kit-select .select-arrow {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  background: var(--accent);
+  color: white;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.kit-meter {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.kit-meter input {
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--accent) var(--percent), var(--track) var(--percent));
+}
+.kit-meter input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 1px 4px #0004,
+    0 0 0 0.5px #0001;
+}
+.kit-progress {
+  width: 100%;
+  border-radius: 6px;
+  height: 6px;
+  background: var(--track);
+  overflow: hidden;
+}
+.kit-progress div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.25s;
+}
+.kit-segmented,
+.kit-tabs [role='tablist'] {
+  display: flex;
+  padding: 3px;
+  height: 100%;
+  background: var(--well);
+  border-radius: 9px;
+}
+.kit-segmented button,
+.kit-tabs button {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  padding-inline: 3px;
+  border-radius: 7px;
+}
+.kit-segmented button[aria-pressed='true'],
+.kit-tabs button[aria-selected='true'] {
+  background: var(--fill);
+  box-shadow:
+    0 1px 3px #0002,
+    0 0 0 0.5px #0001;
+  font-weight: 500;
+}
+.kit-container,
+.kit-tabs {
+  background: var(--well);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+}
+.kit-tabs [role='tablist'] {
+  height: 32px;
+  margin: 3px;
+  background: none;
+}
+.kit-toolbar {
+  height: 100%;
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  background: var(--well);
+  border-radius: 9px;
+}
+.kit-toolbar button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.kit-toolbar button:hover {
+  background: var(--fill);
+}
+.kit-toolbar button:active {
+  color: var(--accent);
+}
+.kit-menu [role='menu'] {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 5px);
+  padding: 4px;
+  min-width: max(100%, 136px);
+  border-radius: 10px;
+  background: var(--fill);
+  border: 0.6px solid var(--stroke);
+  box-shadow: 0 8px 30px #0003;
+}
+.kit-menu [role='menu'] button {
+  width: 100%;
+  border-radius: 6px;
+  justify-content: flex-start;
+  padding: 5px 10px;
+}
+.kit-menu [role='menu'] button:is(:focus, :hover) {
+  background: var(--accent);
+  color: white;
+}
+.kit-data {
+  height: 100%;
+  border-radius: 8px;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  background: var(--paper);
+  font-size: 13px;
+}
+.kit-data table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: left;
+  font: inherit;
+}
+.kit-data th,
+.kit-data td {
+  padding: 6px 9px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.kit-data th {
+  position: sticky;
+  top: 0;
+  background: color-mix(in srgb, var(--paper) 93%, var(--ink));
+  font-weight: 550;
+}
+.kit-data tr:nth-child(even) {
+  background: var(--well);
+}
+.kit-tree {
+  padding: 5px;
+}
+.kit-tree [role='treeitem'] {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+  gap: 5px;
+  padding: 5px;
+  white-space: nowrap;
+}
+.kit-tree [role='treeitem'] > svg {
+  color: var(--accent);
+}
+.kit-data :is([role='treeitem'], tr)[aria-selected='true'] {
+  background: var(--accent);
+  color: white;
+}
+.kit-tree [aria-selected='true'] > svg {
+  color: white;
+}
+.kit-editing .kit-face,
+.kit-editing .kit-face * {
+  pointer-events: none;
+}
+.kit-editing .kit-node {
+  cursor: move;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-surface *,
+  .kit-surface *::before {
+    transition: none !important;
+  }
+}

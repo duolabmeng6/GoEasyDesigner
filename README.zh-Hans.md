@@ -1,175 +1,67 @@
-<p align="center" style="text-align: center">
-<img src="GoEasyDesigner/build/appicon.png" width=256  height=256 />
-</p>
+# ElectronDesigner 使用手册
 
-<p align="center">
-</p>
+[返回首页](README.md) · [控件和事件接口](docs/FORMAT.md) · [平台验证记录](docs/VERIFICATION.md)
 
-<div align="center">
-<strong>
-<samp>
+## 启动和项目目录
 
-[English](README.md) · [简体中文](README.zh-Hans.md)
+解压本机版本的压缩包。Windows 保留整个目录，启动 `ElectronDesigner.exe`。macOS 运行 `ElectronDesigner.app`。开发包的签名和公证状态见平台验证记录。
 
-</samp>
-</strong>
-</div>
+首次启动时显示一个可直接修改的问候卡片示例。它还没有项目目录。第一次保存、运行或打包时，设计器会让你选择项目名称和存储位置。随时可以通过左上角项目菜单新建、打开、另存为副本或打开最近的项目。
 
-# 窗口设计师
-![666](https://github.com/duolabmeng6/GoEasyDesigner/assets/59047063/a89d2ab9-9ba3-4efc-b0fa-0a7dcc3bcfc1)
+每个项目独占一个文件夹。默认存放在系统文稿目录的 `ElectronDesigner` 子目录。请复制或备份整个项目目录。单独的 `design.json` 只包含布局和事件绑定，程序代码在 `event.js`，运行入口和界面资源也在同一目录中。
 
+## 画布
 
-这是一个简单易用的可视化界面设计工具，基于Go语言开发，使用Wails框架，支持Windows、MacOS、Linux等系统。
+- 从左侧拖入控件，或单击控件缩略图添加到所选容器。可以按汉字、拼音首字母、全拼或英文类型搜索。
+- 点击窗口标题栏可选择窗口。右侧可修改标题、尺寸、外观、强调色、背景和窗口缩放行为。画布上的标题栏用于预览，运行应用时采用系统标题栏。
+- 拖动选框的八个手柄改变尺寸。移动时显示对齐辅助线，按住 Alt 暂时取消吸附。窗口背景上的网点仅用于定位。
+- 在空白处拖出选框，或按住 Shift 点击同一父级的多个控件。对齐一项时以父级为参考，对齐多项时以所选范围为参考。
+- 拖入容器或选项卡的内容区，控件坐标相对该父级保存。点击选项卡顶部的页签切换默认页。用“父容器”移动已有控件，用“所在页”调整分页归属。
+- 切换到“图层”，可折叠层级、选择被遮挡的控件、显示或隐藏控件。右键菜单可调整前后顺序。
+- 切换到“预览”可试用输入、勾选、分页和菜单。预览使用设计数据的临时副本，不加载 `event.js`。要验证程序逻辑，请点击“运行”。
+- 右上角外观菜单可以跟随系统、切换浅色和深色，或收起两个侧栏。项目窗口的主题由窗口属性单独指定。
 
-主仓库 https://github.com/duolabmeng6/GoEasyDesigner 
+![深色外观的设计器](docs/screens/studio-dark.png)
 
-镜像仓库 https://gitee.com/duolabmeng666/go-easy-designer 
+## 编写事件
 
-**项目进度：**
+右侧“名称”是代码标识，“文本”是用户看到的内容。把按钮的“文本”改成“确定”不会改动 `按钮1被单击`。修改“名称”后，已有事件绑定仍然引用原函数。请同步核对手写代码里通过旧名称访问的 `组件` 属性。
 
-项目处于积极开发阶段 欢迎前端大佬pr
+双击控件会绑定默认事件并打开已有函数。没有可用函数时，设计器会在文件末尾追加一个导出的异步函数。双击窗口标题栏会编辑 `主窗口创建完毕`。在“事件”面板可以选择其他事件、绑定已有函数，或者解除绑定并保留函数源码。
 
-已完成任务：
+![输入 tc 后的中文事件补全](docs/screens/completion.png)
 
-- [x] 跨平台兼容性：支持Windows、MacOS和Linux系统。
+输入 `tc` 或 `tanchuang` 可选择“弹窗”，`zj` 可写入 `组件.`。输入 `组件.` 后只提示当前项目里的控件，继续输入控件名和点号即可看到支持的中文属性。方向键选择候选，回车或 Tab 接受。右侧的中文 API 示例可点击插入。
 
-- [x] 界面设计和功能开发：完成整体界面布局、功能流程设计、界面绘制、属性修改、组件拖拽、双击组件跳转到对应事件函数等核心功能的开发。
+控件和函数之间通过名字关联。不要删除仍被绑定的函数或移除正在使用的导入。运行、打包前会检查 JavaScript 语法和导出函数。编写中的代码可以先保存，修复错误后再运行。点击“运行日志”可以查看 `输出(...)`、启动停止状态和打包路径。
 
-- [x] 智能代码编辑器：实现了代码编辑框的汉字首字母输入提醒功能，提高了编码效率。
+## 保存、冲突和独立交付
 
-- [x] [goefun库](https://pkg.go.dev/github.com/duolabmeng6/goefun#section-sourcefiles) 库中文函数库支持：在Golang中使用中文函数进行开发。
+“打开项目”选择项目文件夹里的 `design.json`。设计器会一并读取 `event.js`，不会自动执行其中的代码。应用没有单独的旧格式转换步骤。
 
-- [x] 组件库：已完成按钮、编辑框、标签、开关、单选框、多选框、常用布局、弹性布局、树形框、菜单、表格、进度条、选择夹、常用布局弹、性布局等组件的开发。
+外部编辑器修改文件后，可选择重新加载。保存前设计器会再次比较磁盘文件和打开时的内容。遇到冲突时可以取消、保存副本，或在确认不再需要磁盘版本后选择覆盖。保存设计和代码时会分别通过临时文件替换。两个文件之间无法保证断电时同时完成，重要项目建议使用版本控制。
 
-- [x] 自定义组件支持：允许创建自定义组件，例如登录框等模板，以便快速应用开发。
+点击“运行”会先保存，再打开真实应用窗口。点击“停止”或关闭项目窗口会结束本次运行。修改代码后请停止并重新运行。点击“打包”生成当前操作系统和架构的应用。每次打包都在项目的 `out/` 目录建立新子目录，旧版本继续保留。
 
-- [x] 集成开发环境：提供了一键配置环境压缩包，简化开发环境的搭建。
+| 系统 | 交付方式 |
+| --- | --- |
+| Windows | 压缩并发送整个带有 `.exe`、DLL、`locales` 和 `resources` 的输出目录 |
+| macOS | 使用保留符号链接和权限的归档工具复制整个 `.app`。开发时为本机临时签名，对外分发前需使用发布者身份签名并公证 |
+| Linux | 仅开发验证。保留完整目录和执行权限，使用支持 Electron 图形桌面及沙箱的环境 |
 
-- [x] 多语言支持：应用支持中文和英文等多种语言。
+项目输出采用明文资源，用户可以查看 JavaScript。切勿把密钥或密码写入程序。默认打包按固定清单收集文件。加入自己的模块、图片或主进程扩展后，请按[独立项目说明](window/README.md)同步调整项目内的打包清单，在项目目录运行打包命令。
 
-- [x] jsefun库支持：已开发 https://www.npmjs.com/package/jsefun
+## 常用快捷键
 
-- [x] 支持ElectronJS：将支持ElectronJS作为后端技术。 [Electron 启动模板](https://github.com/duolabmeng6/electron-template-easy-desinger)
-
-待完成任务：
-
-- [ ] 组件库完善：正在进行中， [element-plus](https://element-plus.org/zh-CN/component/button.html) 组件的进一步完善。
-- [ ] 自定义云组件 用户可以自己上传模板供其他用户使用
-
-# 在线体验
-
-感谢朋友提供的服务器,可以愉快的在线体验了
-
-国外地址: https://go-easy-designer.vercel.app
-
-浏览器保存时会下载 `design.json` 和 `__aux_code.js`，有事件代码时还会下载 `event.js`。请允许多文件下载。重新打开时同时选择设计与事件文件。将导出的文件放进相应项目的 `frontend/src/win` 目录后可用桌面端编译。覆盖已有事件代码前请先备份。
-
-[视频教程10分钟了入门](https://www.bilibili.com/video/BV1ou4y1r7WS)
-
-[视频教程3分钟学会自定义组件封装](https://www.bilibili.com/video/BV1ar4y1f7Rq)
-
-# 环境安装
-
-设计器和新建的窗口项目使用 Go 1.27.5、Wails 3.1.0 和 Vue 3.5.48。开发或编译需要 Node.js 26.15.1 和 pnpm 12.30.1。运行编译后的窗口程序只需要对应平台的运行库。
-
-- Linux 使用 GTK 3 和 WebKitGTK 4.1。Debian 或 Ubuntu 可安装 `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`。中文界面需有中文字体。
-- Windows 需要 Microsoft Edge WebView2 Runtime。
-- macOS 开发需要 Xcode Command Line Tools。
-
-```sh
-npm install -g pnpm@12.30.1
-go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-wails3 version
-```
-
-把 Go 的可执行文件目录加入 PATH。从仓库根目录执行以下命令可构建并启动设计器。
-
-```sh
-cd GoEasyDesigner
-wails3 build
-wails3 task run
-```
-
-# 项目创建
-
-1. 在桌面端选择“新建项目”，使用“内置窗口项目 (Wails 3)”。选择空闲的项目路径。模板已内置，首次编译仍需下载 Go 和前端依赖。
-2. 把按钮拖到窗口，修改文字为“点我”，双击按钮进入生成的事件函数。在函数内加入下方代码。
-3. 使用 Ctrl+S 或 ⌘S 保存。通过“打开”选择项目的 `frontend/src/win/design.json`，双击按钮检查代码。
-4. 点击“运行”验证效果，点击“停止”结束进程。点击“编译”后，可单独打开项目的 `build/bin/Window`，Windows 下为 `Window.exe`。
-
-```js
-await Dialogs.Info({Title: '提示', Message: '祖国 你好'})
-```
-
-新模板的 `event.js` 已从 `@wailsio/runtime` 导入 Dialogs。保留事件插入标记，`__aux_code.js` 会在保存时重新生成。可在项目根目录运行 `wails3 dev` 和 `wails3 build`。预览只显示界面，原生事件需要运行项目。
-
-## 运行内置示例
-
-新建项目时选择“你好，窗口示例 (Wails 3)”，也可以在含 `go.mod` 的目录执行 `wails3 task demo`。打开生成的 `build/HelloWindow/frontend/src/win/design.json`，双击“点我”查看中文事件。运行后点击按钮，界面会显示点击次数和 Go 服务返回的时间，并弹出“祖国 你好”。
-
-设计器只运行和编译 Wails 3 窗口项目及带根目录 npm 脚本的 Electron 项目。原有设计文件仍可打开。迁移时请在新模板中复用 `design.json`，逐项迁移手写的 Go 和 JS 代码。设计器不会自动转换旧绑定。只运行可信项目。
-
-参见[仓库开发规范](CONTRIBUTING.md)和[实测结果](GoEasyDesigner/VERIFICATION.md)。
-
-# 使用说明
-
-### 下载 GoEasyDesigner
-
-下载最新版本: https://github.com/duolabmeng6/GoEasyDesigner/releases
-
-界面设计文件在这里
-
-```
-build/HelloWindow/frontend/src/win/design.json
-```
-
-### webstorm IDE代码跳转插件
-
-想体验双击组件在ide中自动跳转到对应函数 请在webstorm中安装 QtEasyDesigner 插件,在本项目的文件中，
-
-安装后在IDE编辑器中右键看到 `配置 QtEasyDesigner ` 
-
-macos填写路径
-```
-/Applications/GoEasyDesigner.app/Contents/MacOS/GoEasyDesigner
-```
-
-window填写exe的路径
-```
-C:\GoEasyDesigner\GoEasyDesigner.exe
-```
-
-后续使用的话 打开 `design.json` 在编辑器中右键  `打开 QtEasyDesigner ` 界面就出来了
-
-js代码使用 webstorm ide 绝大部分编写代码都应该在 js中编写,如果js无法实现的再调用go代码
-go代码使用 goland IDE 编写 一般情况下代码写在 app.go 中
-
-### 开发设计器
-
-进入仓库下的 `GoEasyDesigner` 目录。运行 `wails3 dev` 监视源文件，或运行 `pnpm --dir frontend run dev` 调试浏览器界面。直接执行 Go 测试前请先构建前端。IDE 插件可用 `文件路径=/path/to/design.json port=8080` 启动设计器。内置编辑器默认启用，外部 IDE 可在项目配置中选择。
-
-[构建说明](GoEasyDesigner/build/README.md) · [测试与平台验证](GoEasyDesigner/VERIFICATION.md)
-
-# 窗口设计师开发案例
-
-[多多投屏](https://gitee.com/duolabmeng666/projection_screen_tv) 轻轻松松在MacOS和Window中将视频文件投屏到电视上,跟手机的投屏功能一致,无需nas等繁琐操作.直接文件投屏.
-
-# 贡献
-
-贡献者列表对于自述文件来说太大了！ 所有为这个项目做出贡献的杰出人士在这里 [贡献列表](https://github.com/duolabmeng6/GoEasyDesigner/graphs/contributors)
-后面我们会制作页面
-
-
-# 许可证
-
-本项目采用 [GNU Lesser General Public License (LGPL) 版本 3](LICENSE) 进行许可。详细信息请参阅许可证文件。
-
-# 学习交流
-
-QQ群: 927427009
-
-# 赞赏
-
-如果这个项目对你有帮助，可以请作者喝杯咖啡
-
-![](README.assets/swskm.jpg)
+| 操作 | macOS | Windows 与 Linux |
+| --- | --- | --- |
+| 新建、打开、保存 | ⌘N、⌘O、⌘S | Ctrl+N、Ctrl+O、Ctrl+S |
+| 另存为 | ⇧⌘S | Ctrl+Shift+S |
+| 运行或停止 | ⌘R | Ctrl+R |
+| 打包 | ⇧⌘B | Ctrl+Shift+B |
+| 撤销、重做 | ⌘Z、⇧⌘Z | Ctrl+Z、Ctrl+Shift+Z |
+| 复制、粘贴、创建副本 | ⌘C、⌘V、⌘D | Ctrl+C、Ctrl+V、Ctrl+D |
+| 画布适配、放大、缩小 | ⌘0、⌘+、⌘− | Ctrl+0、Ctrl++、Ctrl+− |
+| 微调、快速移动 | 方向键、Shift 加方向键 | 方向键、Shift 加方向键 |
+| 删除控件 | Delete | Delete 或 Backspace |
+| 退出预览 | Escape | Escape |

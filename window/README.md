@@ -1,0 +1,22 @@
+# Electron 窗口项目
+
+用 ElectronDesigner 打开本目录的 `design.json`。项目的主程序、界面源文件和事件代码均在本目录，运行无需设计器进程。
+
+- `design.json` 保存窗口、控件、坐标和事件名。`event.js` 保存手写的 JavaScript，以具名函数导出事件。双击控件可定位到函数。
+- 在事件内用 `await 弹窗('祖国 你好')` 弹出系统提示。`组件.标签1.文本 = '完成'` 可更新名为标签1的控件。`事件.值` 提供输入内容或选中项。控件名以设计器中填写的名称为准。
+- `api.js` 提供中文接口，`main.cjs`、`host.cjs` 和 `preload.cjs` 负责桌面窗口和受限通信。`src/` 是 Vue 3 控件源码。`dist/` 为已构建的界面。
+
+## 在设计器之外开发
+
+使用 Node.js 24 以上和 pnpm 12.30.1。首次安装需要联网。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm start
+pnpm run dev
+pnpm run package
+```
+
+`start` 使用现有界面资源，`dev` 重建控件后启动。`package` 在 `out/` 创建当前系统和架构的独立应用。保留整个输出目录，macOS 可复制其中的 .app。分发前另行完成签名和公证。
+
+设计器打包仅收集模板声明的运行文件。若手工添加模块或资源，请同步修改 `package.cjs` 中的文件清单并使用本项目内的打包命令。只运行可信来源的项目。

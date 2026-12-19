@@ -1,0 +1,61 @@
+{
+  "name": "electron-designer",
+  "productName": "ElectronDesigner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "中文事件编程与可视化 Electron 窗口设计器",
+  "license": "LGPL-3.0",
+  "author": "duolabmeng6",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm run build && electron .",
+    "icons": "node scripts/icons.mjs",
+    "start": "electron .",
+    "build:window": "vite build --config window/vite.config.js",
+    "build": "pnpm run build:window && vite build",
+    "lint": "eslint desktop src window examples scripts tests vite.config.js --max-warnings 0",
+    "test": "pnpm run build:window && node --test tests/*.test.js",
+    "check": "pnpm run format:check && pnpm run lint && pnpm test && vite build",
+    "test:e2e": "pnpm run build && node tests/desktop.mjs && node tests/editor.mjs && node tests/controls.mjs",
+    "demo": "pnpm run build:window && node scripts/demo.mjs",
+    "package": "pnpm run build && node scripts/package.mjs",
+    "package:demo": "pnpm run build:window && node scripts/package.mjs --demo",
+    "format": "prettier --write desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
+    "format:check": "prettier --check desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
+    "test:packaged": "node scripts/test-packaged.mjs",
+    "package:all": "pnpm run build && node scripts/package.mjs && node scripts/package.mjs --demo",
+    "archive": "node scripts/archive.mjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5",
+    "@lucide/vue": "1.94.0",
+    "acorn": "8.19.2",
+    "pinyin-pro": "3.29.5",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@eslint/js": "10.0.1",
+    "@vitejs/plugin-vue": "6.1.2",
+    "electron": "45.8.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.13.0",
+    "globals": "17.15.0",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "vite": "8.4.4"
+  }
+}

@@ -1,0 +1,175 @@
+.code-space {
+  --syntax-keyword: light-dark(#ad248a, #f587ca);
+  --syntax-function: light-dark(#6442b7, #bf9eff);
+  --syntax-comment: light-dark(#687584, #93a2b7);
+  --syntax-property: light-dark(#075eaa, #76c7ff);
+  --syntax-string: light-dark(#b44024, #ff9685);
+  --syntax-number: light-dark(#1744cd, #c1bcff);
+}
+.code-space h2 {
+  padding: 0 16px;
+  height: 42px;
+  line-height: 42px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+}
+.code-space .side-scroll {
+  padding-top: 10px;
+}
+.code-nav .side-scroll {
+  padding: 10px;
+}
+.nav-node,
+.nav-event {
+  width: 100%;
+  justify-content: start;
+  padding: 6px 9px;
+  gap: 7px;
+}
+.nav-node > svg {
+  color: var(--blue);
+}
+.nav-event {
+  padding-left: 30px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.nav-node:hover,
+.nav-event:hover {
+  background: var(--hover);
+}
+.nav-event svg {
+  color: #e99400;
+}
+.code-help p {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 5px 3px 12px;
+  color: var(--muted);
+}
+.code-help button {
+  width: 100%;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: start;
+  margin-bottom: 9px;
+  text-align: left;
+}
+.code-help button:hover {
+  background: var(--blue-bg);
+}
+.code-help button > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.code-help button kbd {
+  font: 11px var(--mono);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--text-2);
+  padding: 2px 4px;
+}
+.code-help button code {
+  color: var(--syntax-function);
+  font: 12px/1.6 var(--mono);
+}
+.code-help button small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.editor-view {
+  flex: 1;
+  min-height: 0;
+  background: light-dark(#fff, #1c1d20);
+  user-select: text;
+}
+.editor-view .cm-editor {
+  height: 100%;
+  outline: none;
+}
+.editor-view .cm-scroller {
+  font: 14px/1.85 var(--mono);
+}
+.editor-view .cm-content {
+  padding-top: 13px;
+}
+.editor-view .cm-line {
+  padding-left: 12px;
+}
+.editor-view .cm-content {
+  caret-color: var(--text);
+}
+.editor-view .cm-gutters {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--hairline);
+}
+.editor-view .cm-activeLine,
+.editor-view .cm-activeLineGutter {
+  background: var(--blue-bg);
+}
+.editor-view .cm-cursor {
+  border-left-color: var(--text);
+}
+.editor-view .cm-matchingBracket {
+  outline: 1px solid var(--blue);
+}
+.editor-view .cm-editor .cm-selectionBackground,
+.editor-view .cm-editor.cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--blue) 25%, transparent);
+}
+.editor-view .cm-tooltip,
+.editor-view .cm-panels {
+  border: 1px solid var(--hairline);
+  background: var(--raised);
+  color: var(--text);
+  font:
+    13px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+.editor-view .cm-tooltip {
+  border-radius: 9px;
+  padding: 5px;
+  box-shadow: var(--float-shadow);
+}
+.editor-view .cm-tooltip-autocomplete ul[role] {
+  font-size: 13px;
+}
+.editor-view .cm-tooltip-autocomplete ul[role] li {
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.editor-view .cm-tooltip-autocomplete ul[role] li[aria-selected] {
+  background: var(--blue-solid);
+  color: white;
+}
+.editor-view .cm-completionDetail {
+  margin-left: 10px;
+  opacity: 0.7;
+}
+.editor-view .cm-button {
+  border: 1px solid var(--split);
+  background: var(--field);
+  color: var(--text);
+}
+.editor-view .cm-textfield {
+  background: var(--panel);
+  border-radius: 4px;
+  border: 1px solid var(--split);
+}
+.code-error {
+  color: var(--danger);
+  margin-left: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}

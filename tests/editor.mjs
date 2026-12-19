@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {configureProjects, drag, mod, run, sandbox, until} from './electron.mjs'
+
+const test = await sandbox()
+
+try {
+  const {app, page} = await test.launch({binary: process.env.ED_DESIGNER})
+  await configureProjects(page, '嵌套编辑')
+  const canvas = page.getByTestId('canvas')
+  const tool = kind => page.locator('[data-tool="' + kind + '"]')
+  const node = name => canvas.locator('[data-name="' + name + '"]')
+  const field = key => page.locator('[data-prop="' + key + '"] input')
+  const file = name => join(test.projects, '嵌套编辑', name)
+  const design = async () => JSON.parse(await readFile(file('design.json'), 'utf8'))
+  const search = page.getByPlaceholder('搜索控件')
+
+  await search.fill('rongqi')
+  assert.equal(await page.locator('[data-tool]').count(), 1)
+  await drag(page, tool('container'), canvas, 170, 110)
+  await search.fill('an')
+  await drag(page, tool('button'), canvas, 170, 110)
+  await node('容器1').locator('[data-name="按钮1"]').waitFor()
+  await search.clear()
+  const button = node('按钮1')
+  const startWidth = await button.evaluate(el => el.offsetWidth)
+  const localX = await button.evaluate(el => el.offsetLeft)
+  const handle = await page.locator('[data-resize=e]').boundingBox()
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + handle.width / 2 + 24, handle.y + handle.height / 2, {steps: 7})
+  await page.mouse.up()
+  assert.ok((await button.evaluate(el => el.offsetWidth)) > startWidth)
+  await node('容器1').click({position: {x: 12, y: 12}})
+  await field('x').fill('72')
+  await field('x').press('Enter')
+  assert.equal(await button.evaluate(el => el.offsetLeft), localX)
+  assert.equal(await node('容器1').evaluate(el => el.offsetLeft), 72)
+  await page.getByRole('button', {name: '创建副本'}).click()
+  await node('容器2').locator('[data-name="按钮2"]').waitFor()
+  await page.getByRole('button', {name: '删除控件'}).click()
+  assert.equal(await node('按钮2').count(), 0)
+  await page.getByRole('button', {name: '撤销', exact: true}).click()
+  await node('按钮2').waitFor()
+  await page.getByRole('button', {name: '重做', exact: true}).click()
+  assert.equal(await node('按钮2').count(), 0)
+  console.log('通过  拼音搜索、嵌套拖放、缩放手柄、相对坐标、复制和递归删除')
+
+  await drag(page, tool('tabs'), canvas, 400, 305)
+  const tabs = node('选项卡1')
+  await tabs.click({position: {x: 228, y: 18}})
+  assert.equal(await page.locator('[data-prop=value] select').inputValue(), '1')
+  await drag(page, tool('label'), canvas, 410, 318)
+  await tabs.locator('[data-name="标签1"]').waitFor()
+  await tabs.click({position: {x: 38, y: 15}})
+  assert.equal(await node('标签1').count(), 0)
+  await page.getByRole('button', {name: '图层', exact: true}).click()
+  await page.locator('.layer-name', {hasText: '标签1'}).click()
+  await node('标签1').waitFor()
+  assert.equal(await page.locator('[data-prop=page] select').inputValue(), '1')
+  await page.locator('[data-prop=page] select').selectOption('0')
+  await node('标签1').waitFor()
+  await page.locator('[data-prop=text] textarea').fill('第一行\n第二行')
+  // Test the same command as the native menu, even with a focused multi-line field.
+  await app.evaluate(({BrowserWindow}) =>
+    BrowserWindow.getAllWindows()[0].webContents.send('studio:event', {type: 'command', value: 'save'})
+  )
+  await until(
+    async () => (await design()).controls.some(item => item.text === '第一行\n第二行'),
+    '写入焦点字段'
+  )
+  console.log('通过  选项卡嵌套、图层定位、换页与菜单保存未失焦字段')
+
+  await button.dblclick()
+  await page.locator('.cm-focused').waitFor()
+  await page.keyboard.insertText("输出('已处理')\n  关闭窗口(")
+  await page.getByTestId('run').click()
+  await page.locator('.code-error').waitFor()
+  assert.equal(app.windows().length, 1)
+  await page.locator('.cm-content').click()
+  await page.keyboard.press(mod + '+a')
+  const code =
+    "import {输出, 关闭窗口} from './api.js'\n\nexport function 统一响应() {\n  输出('已处理')\n  关闭窗口()\n}\n"
+  await page.keyboard.insertText(code)
+  await page.getByTestId('run').click()
+  await page.getByText('请补充已绑定的函数 按钮1被单击', {exact: true}).waitFor()
+  await page.locator('[data-mode=design]').click()
+  await page.getByRole('button', {name: '事件', exact: true}).click()
+  await page.locator('[title="解除绑定，保留函数"]').click()
+  await page.getByLabel('被单击绑定已有函数').selectOption('统一响应')
+  const child = await run(app, page)
+  await child.locator('[data-name="按钮1"] button').click()
+  await page.getByTestId('run').filter({hasText: '运行'}).waitFor()
+  await page.getByRole('button', {name: '运行日志', exact: true}).click()
+  await page.locator('.log-lines').getByText('已处理', {exact: true}).waitFor()
+  assert.equal(await readFile(file('event.js'), 'utf8'), code)
+  console.log('通过  语法错误、缺失函数拦截、绑定已有函数、中文日志与主动关闭')
+
+  await page.getByTestId('project-menu').click()
+  await page.locator('[data-action=saveAs]').click()
+  await page.getByTestId('project-name').fill('项目副本')
+  await page.getByTestId('create-project').click()
+  await page.locator('dialog').waitFor({state: 'detached'})
+  assert.equal(await readFile(join(test.projects, '项目副本', 'event.js'), 'utf8'), code)
+  assert.deepEqual(
+    JSON.parse(await readFile(join(test.projects, '项目副本', 'design.json'), 'utf8')),
+    await design()
+  )
+  assert.deepEqual(test.errors, [])
+  console.log('通过  另存项目副本，原项目与新项目的设计和事件一致')
+  await app.close()
+} finally {
+  await test.cleanup()
+}

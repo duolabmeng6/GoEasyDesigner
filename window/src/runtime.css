@@ -1,0 +1,26 @@
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+body {
+  overflow: auto;
+}
+body .kit-surface {
+  min-width: 100%;
+  min-height: 100%;
+}
+.runtime-error {
+  position: fixed;
+  inset: auto 12px 12px;
+  background: #fff3f2;
+  color: #a71918;
+  font: 13px/1.5 system-ui;
+  padding: 12px;
+  border-radius: 10px;
+  z-index: 1000;
+  border: 1px solid #f5c7c5;
+  box-shadow: 0 3px 20px #30101016;
+}

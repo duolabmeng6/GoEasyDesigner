@@ -1,0 +1,43 @@
+import {
+  AppWindow,
+  Box,
+  CircleDot,
+  Columns3,
+  Ellipsis,
+  FileImage,
+  FormInput,
+  ListTree,
+  ListCollapse,
+  Minus,
+  MousePointer2,
+  PanelTop,
+  SlidersHorizontal,
+  SquareCheck,
+  Table2,
+  TextAlignStart,
+  TextCursorInput,
+  ToggleRight,
+  Type
+} from '@lucide/vue'
+
+export const typeIcons = {
+  window: AppWindow,
+  button: MousePointer2,
+  label: Type,
+  input: TextCursorInput,
+  textarea: TextAlignStart,
+  checkbox: SquareCheck,
+  radio: CircleDot,
+  toggle: ToggleRight,
+  select: FormInput,
+  slider: SlidersHorizontal,
+  progress: Minus,
+  segmented: Columns3,
+  menu: ListCollapse,
+  toolbar: Ellipsis,
+  container: Box,
+  tabs: PanelTop,
+  table: Table2,
+  tree: ListTree,
+  picture: FileImage
+}

@@ -1,0 +1,28 @@
+{
+  "name": "electron-window",
+  "productName": "新窗口",
+  "version": "1.0.0",
+  "private": true,
+  "description": "独立的 Electron 窗口应用",
+  "main": "main.cjs",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build": "vite build",
+    "dev": "vite build && electron .",
+    "package": "vite build && node package.cjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.94.0",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.2",
+    "electron": "45.8.2",
+    "vite": "8.4.4"
+  }
+}

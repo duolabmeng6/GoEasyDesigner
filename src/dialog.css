@@ -1,0 +1,179 @@
+dialog {
+  width: 478px;
+  border: 0;
+  padding: 24px;
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--text);
+  box-shadow:
+    var(--float-shadow),
+    0 24px 92px #0002;
+  backdrop-filter: blur(34px);
+  outline: none;
+}
+dialog::backdrop {
+  background: light-dark(#22263b26, #0006);
+}
+dialog h2 {
+  font-size: 18px;
+}
+dialog p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 16px;
+}
+dialog footer {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  justify-content: end;
+}
+dialog footer button {
+  min-width: 80px;
+}
+.template-choices {
+  display: flex;
+  gap: 16px;
+  margin: 20px 0 24px;
+}
+.template-card {
+  flex-direction: column;
+  position: relative;
+  padding: 12px;
+  flex: 1;
+  border-radius: 12px;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.template-card:hover {
+  background: var(--press);
+}
+.template-card[aria-pressed='true'] {
+  background: var(--blue-bg);
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.template-card small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: -4px;
+}
+.template-card > svg {
+  color: var(--blue);
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.template-thumb {
+  margin: 5px 0;
+  width: 109px;
+  height: 70px;
+  border-radius: 6px;
+  box-shadow: var(--control-edge);
+  overflow: hidden;
+  background: var(--raised);
+}
+.template-thumb > span {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  background: var(--bar);
+  height: 12px;
+  padding: 4px;
+}
+.template-thumb > span i {
+  width: 4px;
+  height: 4px;
+  background: var(--split);
+  border-radius: 100%;
+}
+.template-thumb svg.lucide {
+  margin-top: 17px;
+  color: var(--muted);
+}
+.template-thumb svg.kit-landscape {
+  height: calc(100% - 12px);
+}
+.dialog-field {
+  display: flex;
+  gap: 14px;
+  margin-top: 13px;
+  align-items: center;
+}
+.dialog-field > span {
+  color: var(--text-2);
+}
+.dialog-field input,
+.folder-picker {
+  flex: 1;
+  min-width: 0;
+  height: 33px;
+  padding: 0 9px;
+  border: 1px solid var(--split);
+  border-radius: 7px;
+  background: var(--raised);
+}
+.dialog-field input:focus {
+  outline: 3px solid color-mix(in srgb, var(--blue) 28%, transparent);
+  border-color: var(--blue);
+}
+.folder-picker {
+  font-size: 12px;
+  gap: 8px;
+  justify-content: start;
+}
+.folder-picker span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+}
+.folder-picker svg,
+.folder-picker b {
+  color: var(--blue);
+}
+.folder-picker b {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.confirmation {
+  text-align: center;
+}
+.confirmation h2 {
+  margin-top: 10px;
+  font-size: 16px;
+}
+.confirmation p {
+  color: var(--text-2);
+  font-size: 13px;
+  margin-top: 9px;
+}
+dialog.withTemplates {
+  width: 610px;
+}
+.template-thumb .travel-thumb {
+  display: grid;
+  grid-template-columns: 28px 1fr 24px;
+  height: 58px;
+  padding: 6px;
+  gap: 4px;
+}
+.template-thumb .travel-thumb svg {
+  height: 18px;
+  grid-column: 1/-1;
+  width: 100%;
+  border-radius: 3px;
+}
+.template-thumb .travel-thumb i {
+  height: 22px;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--inset);
+}
+.template-thumb .travel-thumb i:nth-child(3) {
+  background:
+    linear-gradient(var(--blue-solid) 21%, transparent 21%),
+    repeating-linear-gradient(var(--inset) 0 3px, transparent 4px 6px);
+}

@@ -1,0 +1,18 @@
+{
+  "format": "electron-designer",
+  "version": 1,
+  "window": {
+    "id": "window",
+    "name": "主窗口",
+    "type": "window",
+    "width": 600,
+    "height": 420,
+    "text": "新窗口",
+    "theme": "system",
+    "accent": "#007aff",
+    "background": "",
+    "resizable": true,
+    "events": {}
+  },
+  "controls": []
+}

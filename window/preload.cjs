@@ -1,0 +1,10 @@
+const {contextBridge, ipcRenderer} = require('electron')
+
+contextBridge.exposeInMainWorld('窗口服务', {
+  读取设计: () => ipcRenderer.invoke('window:design'),
+  设置标题: title => ipcRenderer.invoke('window:title', title),
+  弹窗: (message, title) => ipcRenderer.invoke('window:message', String(message), String(title), false),
+  确认框: (message, title) => ipcRenderer.invoke('window:message', String(message), String(title), true),
+  关闭: () => ipcRenderer.invoke('window:close'),
+  输出: message => ipcRenderer.invoke('window:log', String(message))
+})

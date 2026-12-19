@@ -1,165 +1,64 @@
+# ElectronDesigner
 
-<p align="center" style="text-align: center">
-<img src="GoEasyDesigner/build/appicon.png" width=256  height=256 />
-</p>
+**拖入一个按钮，双击写中文事件，交付可以独立启动的桌面应用。**
 
-<p align="center">
-</p>
+这是 GoEasyDesigner 的 `ElectronDesigner` 分支。设计器、控件、模板和示例统一使用 Electron 45.8.2、Vue 3.5.48 和 JavaScript。桌面交付面向 macOS 与 Windows，Linux 用于开发验证。这个分支使用新的 `design.json` 格式，旧版设计文件请在 [main 分支](https://github.com/duolabmeng6/GoEasyDesigner/tree/main) 中打开。
 
-<div align="center">
-<strong>
-<samp>
+[使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md)
 
-[English](README.md) · [简体中文](README.zh-Hans.md)
+![浅色外观下的问候卡片设计界面](docs/screens/studio-light.png)
 
-</samp>
-</strong>
-</div>
+## 从第一个按钮开始
 
-# Window Designer
-![666](https://github.com/duolabmeng6/GoEasyDesigner/assets/59047063/a89d2ab9-9ba3-4efc-b0fa-0a7dcc3bcfc1)
-
-This is a simple and easy-to-use visual interface design tool, developed in Go language using the Wails framework, supporting systems like Windows, MacOS, Linux, etc.
-
-Main Repository: https://github.com/duolabmeng6/GoEasyDesigner
-
-Mirror Repository: https://gitee.com/duolabmeng666/go-easy-designer
-
-**Project Progress:**
-
-The project is in active development. Front-end experts are welcome to contribute PRs.
-
-Completed tasks:
-
-- [x] Cross-platform compatibility: Supports Windows, MacOS, and Linux systems.
-- [x] Interface design and functionality development: Completed overall layout design, functional process design, interface drawing, property modification, component dragging, double-clicking components to jump to corresponding event functions, and other core features.
-- [x] Intelligent code editor: Implemented the Chinese character initial letter input reminder function for the code editing box, enhancing coding efficiency.
-- [x] [goefun library](https://pkg.go.dev/github.com/duolabmeng6/goefun#section-sourcefiles) Chinese function library support: Developing using Chinese functions in Golang.
-- [x] Component library: Completed development of components like buttons, text boxes, labels, switches, radio buttons, checkboxes, common layouts, flex layouts, tree boxes, menus, tables, progress bars, file selectors, and more.
-- [x] Custom component support: Allows the creation of custom components, such as login boxes, for rapid application development.
-- [x] Integrated development environment: Provided a one-click environment setup package, simplifying the construction of the development environment.
-- [x] Multilingual support: The application supports multiple languages including Chinese and English.
-
-Tasks to be completed:
-
-- [ ] jsefun library support: Planned and awaiting development.
-- [ ] Component library enhancement: Ongoing, further improvement of [element-plus](https://element-plus.org/zh-CN/component/button.html) components.
-- [ ] Support for ElectronJS: Planned, will support ElectronJS as backend technology.
-- [ ] Custom cloud components: Users will be able to upload their templates for others to use.
-
-# Online Experience
-
-Thanks to a friend's server, you can now enjoy an online experience.
-
-International address: https://go-easy-designer.vercel.app
-
-Enable multiple downloads. The browser exports `design.json`, `__aux_code.js` and, when you have code, `event.js`. Select the design and event files together to reopen. Back up existing code before placing exported files in your project's `frontend/src/win` directory.
-
-[Video Tutorial: 10 Minutes to Get Started](https://www.bilibili.com/video/BV1ou4y1r7WS)
-
-[Video Tutorial: 3 Minutes to Learn Custom Component Packaging](https://www.bilibili.com/video/BV1ar4y1f7Rq)
-
-# Environment Installation
-
-The designer and its default window project use Go 1.27.5, Wails 3.1.0 and Vue 3.5.48. Install Node.js 26.15.1 and pnpm 12.30.1 for development. Compiled applications need the platform runtime libraries.
-
-- On Debian or Ubuntu, install `build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev`. Install fonts covering the characters used by your app.
-- Windows needs the Microsoft Edge WebView2 Runtime.
-- macOS builds need the Xcode Command Line Tools.
-
-```sh
-npm install -g pnpm@12.30.1
-go install -tags gtk3 github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-wails3 version
-```
-
-Add the Go binary directory to PATH. Build and run the designer from the repository root.
-
-```sh
-cd GoEasyDesigner
-wails3 build
-wails3 task run
-```
-
-# Project Creation
-
-1. Choose NewProject in the desktop client, select the built-in Wails 3 template and enter a new directory. The template ships with the designer. The first build downloads Go and frontend dependencies.
-2. Drag a Button to the window and double-click it. Add the line below inside the generated handler.
-3. Press Ctrl+S or ⌘S, reopen `frontend/src/win/design.json` and double-click the button to check the code.
-4. Use Run and Stop to test the application. Use Compile to create `build/bin/Window` or `build/bin/Window.exe` in the project. Start the binary directly and click the button.
+1. 启动 ElectronDesigner。点击工具栏的“新建项目”，选择“空白窗口”，填写名称并创建。
+2. 把左侧的“按钮”拖进画布，在右侧把文本改成“点我问好”。
+3. 双击画布上的按钮。光标将落在 `event.js` 的 `按钮1被单击` 函数里。输入 `await tc`，从补全列表里选择“弹窗”。
 
 ```js
-await Dialogs.Info({Title: '提示', Message: '祖国 你好'})
+export async function 按钮1被单击(事件) {
+  await 弹窗('祖国 你好')
+}
 ```
 
-The template imports Dialogs from `@wailsio/runtime` in `event.js`. Keep the event insertion marker. Saving regenerates `__aux_code.js`. You can also use `wails3 dev` and `wails3 build` in the generated project. Preview shows the layout. Run the project to exercise native events.
+4. 保存，打开其他项目，再选择原项目目录中的 `design.json`。再次双击按钮会定位到已有函数。
+5. 点击“运行”，在项目窗口里点击按钮。确认弹窗内容后，回到设计器点击“停止”。
+6. 点击“打包”，从运行日志选择“显示打包结果”。把整个输出目录移到项目外，退出设计器，再独立启动。macOS 可以直接复制其中的 `.app`。
 
-## Run the built-in example
+使用预先打包的设计器新建、运行和打包项目，无需另装 Node.js、包管理器或编译器。同一项目可以带到另一台装有设计器的电脑，在目标系统上重新打包。
 
-Select the HelloWindow example in New Project, or run `wails3 task demo` in the directory with `go.mod`. Open `build/HelloWindow/frontend/src/win/design.json` and double-click the button to inspect its event. Run the project. Each click updates the counter, reads the time from a Go service and opens a native greeting dialog.
+## 两个可编辑的例子
 
-Desktop projects use Wails 3. Electron projects can use their root npm scripts. Existing design files can still be opened. To move a design into a new window project, reuse `design.json` and port any custom Go and JavaScript bindings manually. Run only trusted projects.
+| 新建模板 | 可以试什么 |
+| --- | --- |
+| 问候卡片 | 修改问候语，点击“发送问候”或在输入框按回车。每触发一次就更新计数。关闭“显示弹窗”之后仍会计数 |
+| 旅行清单 | 选择城市，筛选行程，编辑表格对应的详情。用工具栏新增、菜单复制或移除行程，再到偏好页切换出行方式。示例展示全部 18 种控件，编辑内容只保留在当次运行中 |
 
-See the [repository conventions](CONTRIBUTING.md) and [platform verification notes](GoEasyDesigner/VERIFICATION.md).
+![独立运行的旅行清单](docs/screens/gallery.png)
 
-# Usage Instructions
+## 从源码开发
 
-### Download GoEasyDesigner
+从本分支的仓库根目录执行。开发机使用 Node.js 24 或更高版本，仓库验证使用 26.15.1 和 pnpm 12.30.1。
 
-Download the latest version: https://github.com/duolabmeng6/GoEasyDesigner/releases
-
-Interface design file location:
-
-```
-build/HelloWindow/frontend/src/win/design.json
-```
-
-### Webstorm IDE Code Jump Plugin
-
-To experience double-clicking components in the IDE to automatically jump to the corresponding function, install the QtEasyDesigner plugin in Webstorm. In this project's files,
-
-After installation, right-click in the IDE editor and select `Configure QtEasyDesigner`.
-
-macOS path:
-```
-/Applications/GoEasyDesigner.app/Contents/MacOS/GoEasyDesigner
+```sh
+npm install --global pnpm@12.30.1
+pnpm install --frozen-lockfile
+pnpm exec install-electron
+pnpm run dev
 ```
 
-Windows path:
-```
-C:\GoEasyDesigner\GoEasyDesigner.exe
-```
+| 命令 | 结果 |
+| --- | --- |
+| `pnpm run check` | 检查格式、ESLint、项目和事件测试，构建设计器与控件 |
+| `pnpm run test:e2e` | 用实际 Electron 窗口测试开发构建，需要图形桌面 |
+| `pnpm run demo` | 将可编辑的独立问候项目生成到 `out/HelloWindow`，同名目录已存在时退出并保留内容 |
+| `pnpm run package:all` | 在 `release/` 中打包当前系统的设计器和独立示例 |
+| `pnpm run test:packaged` | 启动整包并测试新建、保存重开、运行停止、离线打包与独立启动 |
+| `pnpm run archive` | 将本机版本归档到 `release/archives/`，写出 SHA-256 清单 |
 
-For subsequent use, open `design.json` in the editor, right-click and select `Open QtEasyDesigner`. The interface will appear.
+提交到本分支时，工作流会在不同系统上构建和测试。可从 [Electron desktop](https://github.com/duolabmeng6/GoEasyDesigner/actions/workflows/electron-desktop.yml?query=branch%3AElectronDesigner) 查看各次运行及其归档。开发构建没有 Developer ID 公证或 Windows 发布者签名。请先阅读[平台验证说明](docs/VERIFICATION.md)。
 
-JS code uses Webstorm IDE. Most coding should be done in JS. Use Go code only if JS cannot achieve the desired functionality.
-Go code is written in Goland IDE, typically in app.go.
+## 分发与安全
 
-### Developing the designer
+仅运行来源可信的项目。事件代码是 JavaScript，运行时拥有应用内的中文窗口接口。设计器读取项目时只解析设计数据和代码文本。桌面主进程通过受限通道提供文件、窗口和打包能力。生成项目保留自己的 Electron 入口、Vue 源码和依赖锁文件，可离开本仓库继续开发。
 
-From the nested `GoEasyDesigner` directory, run `wails3 dev` to watch sources or `pnpm --dir frontend run dev` for browser development. Build the frontend before running Go tests. An IDE plugin can launch the executable with `文件路径=/path/to/design.json port=8080`. The built-in editor is the default. External IDE navigation is optional.
-
-[Build guide](GoEasyDesigner/build/README.md) · [Testing and platform verification](GoEasyDesigner/VERIFICATION.md)
-
-# Window Designer Development Cases
-
-[Duoduo Projection Screen](https://gitee.com/duolabmeng666/projection_screen_tv) Easily project video files from MacOS and Windows to TV, similar to mobile phone screen projection, no need for NAS or other cumbersome operations. Direct file projection.
-
-# Contribution
-
-The contributor list is too large for the README file! All the outstanding individuals who have contributed to this project can be found here [Contributor List](https://github.com/duolabmeng6/GoEasyDesigner/graphs/contributors).
-We will create a page later.
-
-# License
-
-This project is licensed under the [GNU Lesser General Public License (LGPL) Version 3](LICENSE). For detailed information, please refer to the license file.
-
-# Learning and Exchange
-
-QQ Group: 927427009
-
-# Appreciation
-
-If this project has been helpful to you, you can buy the author a coffee
-
-![](README.assets/swskm.jpg)
+设计器和控件模板遵循 [LGPL v3](LICENSE)。构建目录的 `THIRD_PARTY.md` 由实际打入包中的依赖生成。发布前请保留许可证和相应源码，并完成目标系统要求的签名与分发检查。

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <defs>
+    <linearGradient id="blue" x2=".2" y2="1">
+      <stop stop-color="#50cbff"/><stop offset=".51" stop-color="#1684ff"/><stop offset="1" stop-color="#1641cc"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fbffff"/><stop offset="1" stop-color="#c0e5ff"/>
+    </linearGradient>
+    <linearGradient id="panel" x2=".7" y2="1">
+      <stop stop-color="#bbfbff"/><stop offset="1" stop-color="#48adff"/>
+    </linearGradient>
+    <linearGradient id="cursor" x2=".4" y2="1">
+      <stop stop-color="#1e529e"/><stop offset="1" stop-color="#03174e"/>
+    </linearGradient>
+    <filter id="shadow" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dy="3" result="offset"/>
+      <feFlood flood-color="#0c2576" flood-opacity=".38"/>
+      <feComposite in2="offset" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path fill="url(#blue)" d="M64 5c23 0 35 0 43 4q8 4 12 12c4 8 4 20 4 43s0 35-4 43q-4 8-12 12c-8 4-20 4-43 4s-35 0-43-4q-8-4-12-12C5 99 5 87 5 64s0-35 4-43q4-8 12-12c8-4 20-4 43-4Z"/>
+  <g filter="url(#shadow)">
+    <rect x="33" y="24" width="73" height="54" rx="11" fill="url(#panel)" stroke="#d0fbff" stroke-width="2" transform="rotate(8 69 51)"/>
+    <rect x="21" y="36" width="80" height="59" rx="11.5" fill="url(#rim)"/>
+    <path d="M27 53h68v31a5 5 0 0 1-5 5H32a5 5 0 0 1-5-5Z" fill="#2c87fa"/>
+    <g fill="#5097fa"><circle cx="32" cy="45" r="2.5"/><circle cx="40" cy="45" r="2.5"/><circle cx="48" cy="45" r="2.5"/></g>
+    <rect x="34" y="60" width="17" height="22" rx="3" fill="#9edcff"/>
+    <rect x="57" y="60" width="28" height="5" rx="2.5" fill="#ecfaff"/>
+    <rect x="57" y="71" width="12" height="4" rx="2" fill="#98d5ff"/>
+  </g>
+  <path d="m73 66 35 20-12 4 9 14-9 6-9-15-8 10Z" stroke="white" fill="url(#cursor)" stroke-width="5" stroke-linejoin="round" filter="url(#shadow)"/>
+</svg>

@@ -1,0 +1,81 @@
+name: Electron desktop
+
+on:
+  push:
+    branches: [ElectronDesigner]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+    branches: [ElectronDesigner]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: electron-designer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Install locked toolchain
+        run: |
+          npm install --global pnpm@12.30.1
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+      - name: Install virtual desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 libnss3 libasound2t64 xvfb xauth dbus-x11 fonts-noto-cjk
+      - name: Lint, test and build the renderer and template
+        run: pnpm run check
+      - name: Generate a standalone project and check its lockfile
+        run: |
+          node scripts/demo.mjs
+          pnpm --dir out/HelloWindow install --frozen-lockfile
+          pnpm --dir out/HelloWindow run build
+      - name: Package the designer and demo
+        run: |
+          node scripts/package.mjs
+          node scripts/package.mjs --demo
+      - name: Exercise the packaged apps on the native desktop
+        if: runner.os != 'Linux'
+        env:
+          ED_SCREENSHOTS: release/screenshots
+        run: pnpm run test:packaged
+      - name: Exercise the development build on a virtual desktop
+        if: runner.os == 'Linux'
+        env:
+          ED_SCREENSHOTS: release/screenshots
+        run: xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run test:packaged
+      - name: Archive verified applications
+        run: pnpm run archive
+      - name: Upload verified portable applications
+        uses: actions/upload-artifact@v4
+        with:
+          name: ElectronDesigner-${{ runner.os }}-${{ runner.arch }}
+          compression-level: 0
+          if-no-files-found: error
+          path: release/archives/
+      - name: Upload verification screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Desktop-screenshots-${{ runner.os }}-${{ runner.arch }}
+          if-no-files-found: ignore
+          path: release/screenshots/

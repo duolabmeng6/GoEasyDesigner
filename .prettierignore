@@ -1,0 +1,9 @@
+**/dist/
+**/out/
+release/
+node_modules/
+**/pnpm-lock.yaml
+coverage/
+test-results/
+**/design.json
+docs/**/*.png
