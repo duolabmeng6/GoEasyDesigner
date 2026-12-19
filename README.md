@@ -4,7 +4,7 @@
 
 这是 GoEasyDesigner 的 `ElectronDesigner` 分支。设计器、控件、模板和示例统一使用 Electron 45.8.2、Vue 3.5.48 和 JavaScript。桌面交付面向 macOS 与 Windows，Linux 用于开发验证。这个分支使用新的 `design.json` 格式，旧版设计文件请在 [main 分支](https://github.com/duolabmeng6/GoEasyDesigner/tree/main) 中打开。
 
-[使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md)
+[下载已验证的桌面包](docs/VERIFICATION.md#实测环境与下载) · [使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md)
 
 ![浅色外观下的问候卡片设计界面](docs/screens/studio-light.png)
 
