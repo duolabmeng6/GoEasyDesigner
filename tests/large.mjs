@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {join} from 'node:path'
 import {createProject, openProject} from '../desktop/projects.cjs'
 import {makeControl, newWindow} from '../window/src/model.js'
-import {mod, openDesign, run, sandbox, stop} from './electron.mjs'
+import {mac, mod, openDesign, run, sandbox, stop} from './electron.mjs'
 import {dataProject} from './data.mjs'
 
 function largeDesign() {
@@ -131,7 +131,18 @@ try {
   assert.equal(during[2], before[2])
   const modified = page.locator('.project-name .modified-dot')
   await modified.waitFor()
-  await page.keyboard.press(mod + '+s')
+  if (mac) {
+    // Playwright key events reach Chromium directly. Cmd+S belongs to the native File menu.
+    await app.evaluate(({Menu, BrowserWindow}) => {
+      const file = Menu.getApplicationMenu().items.find(item => item.label === '文件')
+      const save = file?.submenu.items.find(item => item.accelerator === 'Cmd+S')
+      if (save?.label !== '保存' || !save.enabled) throw new Error('文件菜单缺少可用的保存命令')
+      const win = BrowserWindow.getAllWindows()[0]
+      save.click({triggeredByAccelerator: true, metaKey: true}, win, win.webContents)
+    })
+  } else {
+    await page.keyboard.press(mod + '+s')
+  }
   await modified.waitFor({state: 'detached'})
   const atSave = await groupLeft()
   assert.ok(atSave.every((x, i) => Math.abs(x - during[i]) < 0.1))
