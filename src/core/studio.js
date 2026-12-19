@@ -23,6 +23,7 @@ export function createStudio(bridge) {
     theme: localStorage.getItem('appearance') || 'system',
     ready: false,
     transforming: false,
+    flushDrag: null,
     busy: '',
     running: false,
     modal: null,
@@ -270,6 +271,7 @@ export function createStudio(bridge) {
     commit()
   }
   function setMode(mode) {
+    s.flushDrag?.()
     s.preview = mode === 'preview' ? copy(toRaw(s.design)) : null
     s.mode = mode
   }
@@ -452,6 +454,7 @@ export function createStudio(bridge) {
   }
   function command(key) {
     if (!s.ready || s.modal || s.busy) return
+    s.flushDrag?.()
     // Commit pending numeric values, names and multi-line fields before a menu shortcut.
     const focused = document.activeElement
     if (focused?.closest('.inspector')) focused.blur()
@@ -506,6 +509,7 @@ export function createStudio(bridge) {
     }
     if (action) {
       event.preventDefault()
+      s.flushDrag?.()
       action()
     }
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-import {createProject} from '../desktop/projects.cjs'
+import {createProject, openProject} from '../desktop/projects.cjs'
 import {makeControl, newWindow} from '../window/src/model.js'
 import {mod, openDesign, run, sandbox, stop} from './electron.mjs'
 import {dataProject} from './data.mjs'
@@ -112,6 +112,46 @@ try {
   assert.deepEqual(await positions(), original)
   assert.equal(await page.locator('.project-name .modified-dot').count(), 0)
   console.log('通过  框选、多选描边、成组拖动、复制粘贴、窗口失焦和连续撤销')
+  await move(4, 5)
+  await page.mouse.down()
+  await move(2070, 780)
+  await page.mouse.up()
+  assert.equal((await outlines.getAttribute('d')).match(/M/g).length, 210)
+  const groupLeft = () =>
+    canvas
+      .locator('.kit-node')
+      .evaluateAll(nodes => [nodes[0], nodes[209], nodes[210]].map(el => el.getBoundingClientRect().left))
+  const before = await groupLeft()
+  await move(38, 29)
+  await page.mouse.down()
+  await move(84, 29)
+  const during = await groupLeft()
+  assert.ok(during[0] > before[0])
+  assert.ok(Math.abs(during[0] - before[0] - (during[1] - before[1])) < 0.1)
+  assert.equal(during[2], before[2])
+  const modified = page.locator('.project-name .modified-dot')
+  await modified.waitFor()
+  await page.keyboard.press(mod + '+s')
+  await modified.waitFor({state: 'detached'})
+  const atSave = await groupLeft()
+  assert.ok(atSave.every((x, i) => Math.abs(x - during[i]) < 0.1))
+  await move(106, 29)
+  await page.mouse.up()
+  assert.ok((await groupLeft())[0] > atSave[0])
+  const saved = await openProject(join(test.projects, '多控件'))
+  const dx = saved.design.controls[0].x - 10
+  assert.ok(Math.abs(dx * scale - (during[0] - before[0])) < 0.1)
+  for (const [i, node] of saved.design.controls.entries())
+    assert.equal(node.x, 10 + (i % 15) * 134 + (i < 210 ? dx : 0))
+  await undo.click()
+  assert.deepEqual(await groupLeft(), atSave)
+  assert.equal(await modified.count(), 0)
+  await undo.click()
+  assert.deepEqual(await groupLeft(), before)
+  await page.getByRole('button', {name: '重做', exact: true}).click()
+  assert.deepEqual(await groupLeft(), atSave)
+  assert.equal(await modified.count(), 0)
+  console.log('通过  成组移动 210 个控件时保存，核对磁盘位置、未选控件和撤销重做')
   const model = dataProject(10000)
   model.code += `
 export function 更新行(事件) {

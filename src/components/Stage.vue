@@ -215,6 +215,7 @@ const win = computed(() => s.design.window)
 // A selection change matters to hidden controls only. Passing a stable predicate
 // lets Vue track that dependency in those controls instead of updating every node.
 const isActive = item => s.active === item
+const GROUP_PREVIEW_THRESHOLD = 64
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const dragging = ref(false)
 const frameHint = ref('')
@@ -368,6 +369,7 @@ function track(start, onMove, onEnd) {
     guides.value = {}
     dragging.value = false
     marquee.value = null
+    s.flushDrag?.()
     if (moved && s.design === design) onEnd()
   }
   stopTracking = finish
@@ -381,6 +383,20 @@ watch(
   () => [s.design, s.mode],
   () => stopTracking()
 )
+
+// Move the original elements in place, preserving sibling order and moving
+// container children with their parent. The outline uses the same canvas units.
+function groupPreview() {
+  const ids = new Set(toRaw(s.ids))
+  const elements = [...surface.value.querySelectorAll('.kit-node')].filter(el =>
+    ids.has(el.dataset.controlId)
+  )
+  const path = surface.value.querySelector('.group-outline path')
+  if (path) elements.push(path)
+  return offset => {
+    for (const el of elements) el.style.translate = offset
+  }
+}
 
 function pointerDown(event) {
   if (preview.value || event.button !== 0) return
@@ -435,6 +451,15 @@ function pointerDown(event) {
     }
   }
   const group = s.selected.map(node => ({node, x: node.x, y: node.y}))
+  const design = s.design
+  let shift = group.length >= GROUP_PREVIEW_THRESHOLD ? groupPreview() : null
+  function moveGroup(dx, dy) {
+    for (const {node, x, y} of group) {
+      node.x = x + dx
+      node.y = y + dy
+    }
+    frameHint.value = `X ${item.x}  Y ${item.y}`
+  }
   const parent = s.get(item.parent)
   const origin = absolutePosition(s.design, parent, s.tree)
   const left = Math.min(...group.map(v => v.x))
@@ -469,11 +494,16 @@ function pointerDown(event) {
       }
       dx = clamp(dx, -left, parent.width - right)
       dy = clamp(dy, (parent.type === 'tabs' ? 38 : 0) - top, parent.height - bottom)
-      for (const {node, x, y} of group) {
-        node.x = x + dx
-        node.y = y + dy
+      if (!shift) return moveGroup(dx, dy)
+      shift(`${dx}px ${dy}px`)
+      // Release or a command such as Save needs the current model. Continue
+      // any remaining moves normally so the same offset isn't applied twice.
+      s.flushDrag = () => {
+        shift('')
+        shift = null
+        s.flushDrag = null
+        if (s.design === design) moveGroup(dx, dy)
       }
-      frameHint.value = `X ${item.x}  Y ${item.y}`
     },
     () => s.commit()
   )
