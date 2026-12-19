@@ -1,7 +1,14 @@
 const {app, BrowserWindow, Menu, dialog, shell, nativeTheme} = require('electron')
 const {join, basename} = require('node:path')
 const fs = require('node:fs/promises')
-const {createProject, openProject, saveProject, initialData, watchProject} = require('./projects.cjs')
+const {
+  createProject,
+  openProject,
+  saveProject,
+  readSnapshot,
+  initialData,
+  watchProject
+} = require('./projects.cjs')
 const {createProjectWindow} = require('../window/host.cjs')
 const {packageProject} = require('../window/package.cjs')
 
@@ -55,12 +62,6 @@ async function startup() {
     }
   }
   return activate({dir: '', ...(await initialData('hello'))})
-}
-
-function readSnapshot({json, code}) {
-  if (typeof json !== 'string' || Buffer.byteLength(json) > 8 * 1024 * 1024)
-    throw new Error('设计文件无效或超过 8 MB')
-  return {design: JSON.parse(json), code}
 }
 
 function ensureProject() {
@@ -128,9 +129,7 @@ function bindWorkspace(win) {
     return activate(await openProject(chosen))
   })
   handle('reload', async () => activate(await openProject(ensureProject().dir)))
-  handle('save', async (snapshot, force) =>
-    saveProject(ensureProject(), readSnapshot(snapshot), force === true)
-  )
+  handle('save', async (snapshot, force) => saveProject(ensureProject(), snapshot, force === true))
   handle('run', async () => {
     checkStopped()
     const current = ensureProject()

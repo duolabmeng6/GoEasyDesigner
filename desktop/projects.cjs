@@ -8,19 +8,24 @@ const {projectFiles, checkName} = require('../window/package.cjs')
 const template = path.join(__dirname, '../window')
 const examples = {hello: 'HelloWindow', gallery: 'ControlsGallery'}
 const names = ['design.json', 'event.js']
+const MAX_FILE_BYTES = 8 * 1024 * 1024
+
+function exceedsFileLimit(text) {
+  // Each UTF-16 code unit needs at most three UTF-8 bytes. A surrogate pair uses four in total.
+  return text.length * 3 > MAX_FILE_BYTES && Buffer.byteLength(text) > MAX_FILE_BYTES
+}
 
 function serialize(design, code) {
   validateDesign(design)
   if (typeof code !== 'string') throw new Error('事件代码必须为文本')
   const data = [JSON.stringify(design, null, 2) + '\n', code]
-  if (data.some(text => Buffer.byteLength(text) > 8 * 1024 * 1024))
-    throw new Error('单个项目文件不能超过 8 MB')
+  if (data.some(exceedsFileLimit)) throw new Error('单个项目文件不能超过 8 MB')
   return data
 }
 
 async function readText(file) {
   const info = await fsp.lstat(file)
-  if (!info.isFile() || info.size > 8 * 1024 * 1024)
+  if (!info.isFile() || info.size > MAX_FILE_BYTES)
     throw new Error('文件无效或超过 8 MB，' + path.basename(file))
   return fsp.readFile(file, 'utf8')
 }
@@ -89,8 +94,15 @@ async function createProject(parent, name, snapshot) {
 
 const changed = (left, right) => left.some((value, i) => value !== right[i])
 
+function readSnapshot({json, code}) {
+  if (typeof json !== 'string' || exceedsFileLimit(json)) throw new Error('设计文件无效或超过 8 MB')
+  return {design: JSON.parse(json), code}
+}
+
 async function saveProject(project, snapshot, force = false) {
-  const raw = serialize(snapshot.design, snapshot.code)
+  // Parsing the IPC string already gives this process a private snapshot.
+  const {design, code} = readSnapshot(snapshot)
+  const raw = serialize(design, code)
   const current = await rawFiles(project.dir)
   if (!force && changed(project.raw, current)) return {conflict: true}
   const staged = []
@@ -116,9 +128,7 @@ async function saveProject(project, snapshot, force = false) {
   } finally {
     await Promise.all(staged.map(file => fsp.rm(file.temp, {force: true})))
   }
-  // serialize already validated this snapshot. Retain a detached copy of the
-  // bytes actually written without walking every property a second time.
-  Object.assign(project, {raw, design: JSON.parse(raw[0]), code: raw[1]})
+  Object.assign(project, {raw, design, code})
   return {conflict: false}
 }
 
@@ -143,4 +153,4 @@ function watchProject(project, notify) {
   }
 }
 
-module.exports = {initialData, openProject, createProject, saveProject, watchProject}
+module.exports = {initialData, openProject, createProject, saveProject, readSnapshot, watchProject}

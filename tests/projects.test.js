@@ -6,6 +6,12 @@ import {join, normalize, relative} from 'node:path'
 import {createProject, openProject, saveProject, watchProject, initialData} from '../desktop/projects.cjs'
 import {checkName, projectFiles, packageProject} from '../window/package.cjs'
 
+const MAX_FILE_BYTES = 8 * 1024 * 1024
+
+function snapshot({design, code}) {
+  return {json: JSON.stringify(design), code}
+}
+
 async function blank(t, name = '独立应用') {
   const parent = await realpath(await mkdtemp(join(tmpdir(), 'ed-project-')))
   t.after(() => rm(parent, {recursive: true, force: true, maxRetries: 4}))
@@ -79,11 +85,62 @@ test('定义与多行手写代码原样重开，不执行源文件', async t => 
   const project = await blank(t)
   const expected = {design: project.design, code: "throw Error('仅在运行时执行')\r\n// 手写代码\r\n"}
   expected.design.window.text = '已经更新'
-  assert.deepEqual(await saveProject(project, expected), {conflict: false})
+  assert.deepEqual(await saveProject(project, snapshot(expected)), {conflict: false})
   const loaded = await openProject(join(project.dir, 'design.json'))
   assert.deepEqual(loaded.design, expected.design)
   assert.equal(loaded.code, expected.code)
   assert.equal(loaded.dir, project.dir)
+})
+
+test('保存只保留请求时的独立设计和事件代码', async t => {
+  const project = await blank(t)
+  const previous = project.design
+  const design = structuredClone(previous)
+  design.window.text = '本次保存'
+  const input = snapshot({design, code: '// 已保存\r\n'})
+  const saving = saveProject(project, input)
+  previous.window.text = '旧窗口已修改'
+  input.json = '{}'
+  input.code = '// 后续编辑'
+  assert.deepEqual(await saving, {conflict: false})
+  assert.deepEqual(project.design, design)
+  assert.equal(project.code, '// 已保存\r\n')
+  assert.equal(project.raw[0], JSON.stringify(design, null, 2) + '\n')
+  assert.deepEqual(await openProject(project.dir), project)
+})
+
+test('强制保存仍校验快照类型和设计内容', async t => {
+  const project = await blank(t)
+  const input = snapshot(project)
+  const save = changes => saveProject(project, {...input, ...changes}, true)
+  await assert.rejects(save({json: project.design}), /设计文件无效/)
+  await assert.rejects(save({json: '{'}), SyntaxError)
+  await assert.rejects(save({json: '{}'}), /版本/)
+  await assert.rejects(save({code: null}), /事件代码/)
+  assert.deepEqual(await openProject(project.dir), project)
+})
+
+test('多字节事件代码允许正好 8 MB，超过一字节时保留已保存的代码', async t => {
+  const project = await blank(t)
+  const code = '//' + '中'.repeat((MAX_FILE_BYTES - 2) / 3)
+  assert.equal(Buffer.byteLength(code), MAX_FILE_BYTES)
+  const input = {...snapshot(project), code}
+  assert.deepEqual(await saveProject(project, input), {conflict: false})
+  await assert.rejects(saveProject(project, {...input, code: code + 'x'}, true), /8 MB/)
+  assert.equal((await openProject(project.dir)).code, code)
+})
+
+test('分别检查紧凑快照和格式化设计的 UTF-8 字节上限', async t => {
+  const project = await blank(t)
+  const design = structuredClone(project.design)
+  const available = MAX_FILE_BYTES - Buffer.byteLength(JSON.stringify(design))
+  design.window.text += '中'.repeat(Math.floor(available / 3)) + 'x'.repeat(available % 3)
+  const input = snapshot({design, code: project.code})
+  assert.equal(Buffer.byteLength(input.json), MAX_FILE_BYTES)
+  await assert.rejects(saveProject(project, input, true), /单个项目文件不能超过 8 MB/)
+  design.window.text += 'x'
+  await assert.rejects(saveProject(project, snapshot({design, code: project.code}), true), /设计文件无效/)
+  assert.deepEqual(await openProject(project.dir), project)
 })
 
 test('外部改动导致冲突，明确覆盖后才替换，保存不遗留临时文件', async t => {
@@ -91,9 +148,9 @@ test('外部改动导致冲突，明确覆盖后才替换，保存不遗留临�
   const event = join(project.dir, 'event.js')
   const expected = {design: project.design, code: '// 本地\n'}
   await writeFile(event, '// 外部\n')
-  assert.deepEqual(await saveProject(project, expected), {conflict: true})
+  assert.deepEqual(await saveProject(project, snapshot(expected)), {conflict: true})
   assert.equal(await readFile(event, 'utf8'), '// 外部\n')
-  assert.deepEqual(await saveProject(project, expected, true), {conflict: false})
+  assert.deepEqual(await saveProject(project, snapshot(expected), true), {conflict: false})
   assert.equal(await readFile(event, 'utf8'), expected.code)
   assert.ok(!(await readdir(project.dir)).some(file => file.endsWith('.tmp')))
 })
@@ -103,7 +160,7 @@ test('监视项目时，设计器自身保存会被忽略，外部编辑可收�
   const changes = []
   const close = watchProject(project, error => changes.push(error || '变更'))
   t.after(close)
-  await saveProject(project, {design: project.design, code: '// 保存\n'})
+  await saveProject(project, {...snapshot(project), code: '// 保存\n'})
   await new Promise(resolve => setTimeout(resolve, 380))
   assert.deepEqual(changes, [])
   await writeFile(join(project.dir, 'event.js'), '// 修改\n')
@@ -116,14 +173,14 @@ test('损坏、过大和缺失的文件给出错误，不改动已有事件模�
   const design = join(project.dir, 'design.json')
   const event = join(project.dir, 'event.js')
   await assert.rejects(
-    saveProject(project, {design: project.design, code: 'x'.repeat(8 * 1024 * 1024 + 1)}),
+    saveProject(project, {...snapshot(project), code: 'x'.repeat(MAX_FILE_BYTES + 1)}),
     /8 MB/
   )
   await writeFile(design, '{')
   await assert.rejects(openProject(project.dir), /无法解析/)
   assert.equal(await readFile(event, 'utf8'), project.code)
   await rm(design)
-  await assert.rejects(saveProject(project, project), {code: 'ENOENT'})
+  await assert.rejects(saveProject(project, snapshot(project)), {code: 'ENOENT'})
   assert.equal(await readFile(event, 'utf8'), project.code)
 })
 
