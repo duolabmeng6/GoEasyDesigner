@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {access, mkdtemp, readFile, readdir, rm, symlink, writeFile, realpath} from 'node:fs/promises'
+import {access, glob, mkdtemp, readFile, readdir, rm, symlink, writeFile, realpath} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {join, sep} from 'node:path'
+import {join, normalize, relative} from 'node:path'
 import {createProject, openProject, saveProject, watchProject, initialData} from '../desktop/projects.cjs'
 import {checkName, projectFiles, packageProject} from '../window/package.cjs'
 
@@ -37,27 +37,42 @@ test('拒绝路径、控制字符、Windows 保留设备名和原地覆盖', asy
   assert.deepEqual((await openProject(project.dir)).design.controls, [])
 })
 
-test('新项目文件严格来自模板清单，有独立锁文件和已构建的控件', async t => {
+test('新项目仅包含清单内的文件，并保留完整的模板源码和已构建的控件', async t => {
   const project = await blank(t)
   const files = await readdir(project.dir, {recursive: true, withFileTypes: true})
-  const names = files
-    .filter(f => f.isFile())
-    .map(f =>
-      join(f.parentPath, f.name)
-        .slice(project.dir.length + 1)
-        .split(sep)
-        .join('/')
-    )
-  assert.deepEqual(names.sort(), [...projectFiles].sort())
+  const names = files.filter(f => f.isFile()).map(f => relative(project.dir, join(f.parentPath, f.name)))
+  assert.deepEqual(names.sort(), projectFiles.map(normalize).sort(), '新项目文件应与 projectFiles 清单一致')
   const read = file => readFile(join(project.dir, file), 'utf8')
-  const pkg = JSON.parse(await read('package.json'))
-  const studio = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(pkg.dependencies.vue, studio.dependencies.vue)
-  assert.equal(pkg.devDependencies.electron, studio.devDependencies.electron)
-  assert.equal(pkg.productName, '独立应用')
+  const template = join(import.meta.dirname, '../window')
+  for await (const file of glob(['*.{cjs,js,mjs,html}', 'src/**/*.{js,mjs,cjs,vue,css}'], {cwd: template})) {
+    assert.ok(
+      names.includes(normalize(file)),
+      `新项目缺少 ${file}，请补充 window/package.cjs 中的 projectFiles`
+    )
+    assert.equal(await read(file), await readFile(join(template, file), 'utf8'), `请原样复制模板源码 ${file}`)
+  }
   assert.ok((await read('dist/window.js')).length > 1000)
   assert.match(await read('pnpm-lock.yaml'), /electron:/)
-  assert.ok(!(await read('main.cjs')).includes('studio'))
+})
+
+test('新项目保留项目名称，包管理器和共用依赖版本与设计器一致', async t => {
+  const project = await blank(t)
+  const pkg = JSON.parse(await readFile(join(project.dir, 'package.json'), 'utf8'))
+  const studio = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(pkg.productName, '独立应用')
+  assert.ok(pkg.packageManager, '请在 window/package.json 中指定 packageManager')
+  assert.equal(pkg.packageManager, studio.packageManager, '请同步两份 package.json 的 packageManager')
+  assert.ok(pkg.dependencies?.vue && studio.dependencies?.vue, '两份清单都应声明 dependencies.vue')
+  assert.ok(
+    pkg.devDependencies?.electron && studio.devDependencies?.electron,
+    '两份清单都应声明 devDependencies.electron'
+  )
+  const pins = {...studio.dependencies, ...studio.devDependencies}
+  for (const [name, version] of Object.entries({...pkg.dependencies, ...pkg.devDependencies})) {
+    if (Object.hasOwn(pins, name)) {
+      assert.equal(version, pins[name], `请将 window/package.json 中 ${name} 的版本同步为 ${pins[name]}`)
+    }
+  }
 })
 
 test('定义与多行手写代码原样重开，不执行源文件', async t => {

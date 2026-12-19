@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {typeIcons} from '../src/core/icons.js'
 import {
   ROOT,
   MAX_DEPTH,
@@ -28,8 +29,8 @@ import {
 test('控件库与文档类型一致，所有默认控件可序列化并重开', () => {
   const design = newWindow('测试窗口')
   const types = groups.flatMap(group => group.types)
-  assert.equal(types.length, 18)
-  assert.deepEqual(new Set(types), new Set(Object.keys(controls).filter(key => key !== ROOT)))
+  assert.deepEqual([...types, ROOT].sort(), Object.keys(controls).sort(), '每种控件应在控件库中出现一次')
+  for (const type of Object.keys(controls)) assert.ok(typeIcons[type], '请为 ' + type + ' 提供图层图标')
   for (const type of types) addControl(design, type)
   assert.deepEqual(validateDesign(copy(design)), design)
   assert.equal(new Set(design.controls.map(node => node.id)).size, types.length)

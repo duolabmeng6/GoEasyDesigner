@@ -9,13 +9,38 @@ import {
   parseCode,
   suggestions
 } from '../src/core/events.js'
-import {controls, newWindow, makeControl} from '../window/src/model.js'
+import {controls, newWindow, makeControl, ROOT} from '../window/src/model.js'
+import * as api from '../window/api.js'
 import {initialData} from '../desktop/projects.cjs'
 
 test('内置模板只绑定存在的 JavaScript 导出函数', async () => {
   for (const kind of ['blank', 'hello', 'gallery']) {
     const {design, code} = await initialData(kind)
     assert.deepEqual(missingHandlers(design, code), [])
+  }
+})
+
+test('补全中的中文接口和每种控件的属性与实际运行窗口一致', () => {
+  const design = newWindow()
+  const globals = suggestions(design, '').map(option => option.label)
+  const publicNames = Object.keys(api).filter(name => name !== '连接窗口')
+  assert.deepEqual(globals.sort(), [...publicNames, '事件'].sort(), '请同步中文 API 与全局补全')
+  for (const type of Object.keys(controls)) {
+    if (type !== ROOT) design.controls.push(makeControl(type, type, 0, 0))
+  }
+  api.连接窗口(design)
+  const windowProperties = suggestions(design, '窗口.').map(option => option.apply)
+  assert.deepEqual(
+    windowProperties.sort(),
+    Object.getOwnPropertyNames(api.窗口).sort(),
+    '请同步窗口属性和补全'
+  )
+  for (const item of design.controls) {
+    const offered = suggestions(design, '组件.' + item.name + '.').map(option => option.apply)
+    const actual = Object.getOwnPropertyNames(api.组件[item.name]).filter(
+      key => key !== '名称' && (key !== '选中项' || item.items || item.rows)
+    )
+    assert.deepEqual(offered.sort(), actual.sort(), '请同步 ' + item.type + ' 的中文属性和补全')
   }
 })
 
