@@ -1,10 +1,10 @@
 # ElectronDesigner
 
-**拖入一个按钮，双击写中文事件，交付可以独立启动的桌面应用。**
+**拖入控件，双击写中文事件。也可以把界面和事件一起交给 Codex 或 Claude Code，审阅后打包成独立桌面应用。**
 
 这是 GoEasyDesigner 的 `ElectronDesigner` 分支。设计器、控件、模板和示例统一使用 Electron 45.8.2、Vue 3.5.48 和 JavaScript。桌面交付面向 macOS 与 Windows，Linux 用于开发验证。这个分支使用新的 `design.json` 格式，旧版设计文件请在 [main 分支](https://github.com/duolabmeng6/GoEasyDesigner/tree/main) 中打开。
 
-[下载已验证的桌面包](docs/VERIFICATION.md#实测环境与下载) · [使用手册](README.zh-Hans.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md) · [性能实测与复现](docs/PERFORMANCE.md)
+[下载已验证的桌面包](docs/VERIFICATION.md#实测环境与下载) · [使用手册](README.zh-Hans.md) · [AI 协作与项目技能](docs/AI.md) · [项目格式与中文 API](docs/FORMAT.md) · [开发规范](CONTRIBUTING.md) · [验收记录](docs/VERIFICATION.md) · [性能实测与复现](docs/PERFORMANCE.md)
 
 ![浅色外观下的问候卡片设计界面](docs/screens/studio-light.png)
 
@@ -25,6 +25,18 @@ export async function 按钮1被单击(事件) {
 6. 点击“打包”，从运行日志选择“显示打包结果”。把整个输出目录移到项目外，退出设计器，再独立启动。macOS 可以直接复制其中的 `.app`。
 
 使用预先打包的设计器新建、运行和打包项目，无需另装 Node.js、包管理器或编译器。同一项目可以带到另一台装有设计器的电脑，在目标系统上重新打包。
+
+## 从一句需求开始
+
+点“AI 协作”或按 ⌘K / Ctrl+K。第一次打开的问候卡片可以离线试“换上星夜主题”。展开左边的“清零按钮”，看它放在哪里，再切到“事件代码”，检查清零函数。“采用方案”把界面和事件放在同一个撤销步骤里。保存后，仍可继续拖动控件、双击改代码。
+
+![审阅星夜方案的界面、控件变更和事件](docs/screens/night-example.png)
+
+- **直接生成**。装好并登录 Codex CLI 或 Claude Code。右键选中按钮，点“用 AI 调整选区”，说明行为并发送。工具会收到需求、完整设计和事件源码。请先移除敏感内容。
+- **项目技能**。点击“保存并复制任务”。在项目文件夹启动 Codex 或 Claude Code，把任务粘贴到助手的对话框。技能会用项目里的离线工具检查布局与事件，提交方案供设计器审阅。技能命令需要 Node.js 24 或更高版本。
+- **从仓库新建应用**。本分支也提供同名技能。在 Codex 中用 `$electron-designer`，在 Claude Code 中用 `/electron-designer`，后接新项目的位置和需求。
+
+完整流程、冲突处理和使用限制见[协作指南](docs/AI.md)。设计器无需登录即可使用可视化编辑、本地示例和打包功能。
 
 ## 两个可编辑的例子
 
@@ -48,7 +60,7 @@ pnpm run dev
 
 | 命令 | 结果 |
 | --- | --- |
-| `pnpm run check` | 检查格式、ESLint、项目和事件测试，构建设计器与控件 |
+| `pnpm run check` | 检查格式、ESLint、项目、事件和协作测试，构建设计器、控件和离线工具 |
 | `pnpm run test:e2e` | 用实际 Electron 窗口测试开发构建，需要图形桌面 |
 | `pnpm run bench --rounds 5` | 构建当前版，在隔离目录测量小、中、大项目和万行数据窗口 |
 | `pnpm run bench:compare --baseline ../ed-before` | 顺序执行两个已构建版本，输出原始样本和离线[性能报告](docs/PERFORMANCE.md) |

@@ -8,12 +8,15 @@
 | --- | --- |
 | `design.json` | 窗口、控件、相对位置、属性、事件绑定 |
 | `event.js` | 可直接编辑的 ES 模块，导出事件处理函数 |
+| `.agents/skills/`、`.claude/skills/`、`ASSISTANT.md` | 项目级技能和[协作接口](../window/ASSISTANT.md) |
+| `designer.cjs`、`files.cjs`、`render.cjs`、`tools/` | 设计检查、事件分析、离线渲染、生成或应用方案 |
+| `designer.plan.json` | 助手生成的可选待审方案。只匹配生成时的设计和事件版本 |
 | `api.js`、`entry.js` | 中文接口、事件模块加载和错误展示 |
 | `main.cjs`、`host.cjs`、`preload.cjs` | 应用入口、Electron 窗口和受限通信 |
 | `src/`、`dist/` | Vue 控件源码、编译后的界面和依赖许可证 |
 | `package.json`、`pnpm-lock.yaml`、`vite.config.js`、`package.cjs` | 离开设计器后的开发和打包工具 |
 
-`examples/` 下只维护示例的设计与事件两个源文件。设计器“新建项目”及命令行生成器都会把它们与 `window/` 正式模板组合成完整的可交付项目。打开示例时选择生成目录中的 `design.json`。
+`examples/` 下维护示例的设计与事件源码，问候示例还带有[星夜方案](../examples/HelloWindow/night.plan.json)。设计器“新建项目”及命令行生成器都会把它们与 `window/` 正式模板组合成完整的可交付项目。打开示例时选择生成目录中的 `design.json`。
 
 ## 文档版本 1
 
@@ -25,6 +28,12 @@
 - 窗口内容区宽度为 280 至 4096，高度为 180 至 4096。窗口最多容纳 2000 个控件，最多嵌套 32 层。设计文件和事件模块各自限制为 8 MiB。
 - `theme` 支持 `system`、`light`、`dark`。`accent` 使用六位十六进制色值。`events` 是事件键到导出函数名的映射，例如 `{"click":"按钮1被单击"}`。
 - 表格中的 `columns` 为列名数组，`rows` 为二维字符串数组。属性面板通过每行一条记录、竖线分隔列来编辑。树节点使用行首两个空格表示一级缩进。
+
+## 协作方案版本 1
+
+方案与设计文件分开保存。`base` 是设计与事件内容的版本标识。用 `node designer.cjs inspect` 读取，版本变化时重新生成方案。`changes` 通过名称新增、更新或删除控件，嵌套时使用父控件的名称。`edits` 在事件代码中按唯一文本替换，`append` 追加新函数。设计器与项目命令共用[校验逻辑](../src/assistant/changes.js)。具体字段、限制和示例见[项目命令说明](../window/ASSISTANT.md)。
+
+独立程序只读取运行所需的资源。交付包不带助手、待审方案、备份、离线预览或项目开发工具。
 
 ## 中文接口
 
