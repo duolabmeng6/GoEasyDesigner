@@ -6,7 +6,8 @@ const {newWindow} = require('../window/src/model.js')
 const {projectFiles, assistantFiles, checkName} = require('../window/package.cjs')
 
 const template = path.join(__dirname, '../window')
-const examples = {hello: 'HelloWindow', gallery: 'ControlsGallery'}
+const examples = {hello: 'HelloWindow', gallery: 'ControlsGallery', ledger: 'PageLedger'}
+const exampleRoot = path.join(__dirname, '../examples')
 const {
   names,
   proposalFile,
@@ -22,7 +23,9 @@ const {
 
 async function initialData(kind, name) {
   if (Object.hasOwn(examples, kind)) {
-    return decode(await rawFiles(path.join(__dirname, '../examples', examples[kind])))
+    const snapshot = decode(await rawFiles(path.join(exampleRoot, examples[kind])))
+    if (kind === 'ledger') snapshot.artwork = kind
+    return snapshot
   }
   if (kind !== 'blank') throw new Error('请选择有效的项目模板')
   return {design: newWindow(name), code: await readText(path.join(template, 'event.js'))}
@@ -46,7 +49,9 @@ async function createProject(parent, name, snapshot) {
       const target = path.join(dir, file)
       await fsp.mkdir(path.dirname(target), {recursive: true})
       const index = names.indexOf(file)
-      let data = index < 0 ? await fsp.readFile(path.join(template, file)) : raw[index]
+      const customIcon = snapshot.artwork === 'ledger' && ['icon.png', 'icon.icns'].includes(file)
+      const source = customIcon ? path.join(exampleRoot, examples.ledger) : template
+      let data = index < 0 ? await fsp.readFile(path.join(source, file)) : raw[index]
       if (file === 'package.json') {
         const pkg = JSON.parse(data)
         pkg.productName = name

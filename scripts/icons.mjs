@@ -22,10 +22,13 @@ const sizes = [
 ]
 const temp = await mkdtemp(join(tmpdir(), 'ed-icons-'))
 try {
-  for (const asset of ['icon', 'window']) {
+  const artwork = [
+    ['assets/icon.svg', 'assets/icon', 'assets/icon.ico'],
+    ['assets/window.svg', 'window/icon', 'assets/window.ico'],
+    ['examples/PageLedger/ledger.svg', 'examples/PageLedger/icon', 'examples/PageLedger/icon.ico']
+  ]
+  for (const [input, destination, ico] of artwork) {
     const blocks = []
-    const input = 'assets/' + asset + '.svg'
-    const destination = asset === 'icon' ? 'assets/icon' : 'window/icon'
     for (const [type, width] of sizes) {
       const file = join(temp, String(width) + '.png')
       execFileSync('inkscape', [input, '-w', String(width), '-o', file])
@@ -37,7 +40,7 @@ try {
       join(temp, '1024.png'),
       '-define',
       'icon:auto-resize=256,128,64,48,32,24,16',
-      'assets/' + asset + '.ico'
+      ico
     ])
   }
 } finally {

@@ -81,6 +81,22 @@ test('新项目保留项目名称，包管理器和共用依赖版本与设计�
   }
 })
 
+test('从同一账本模板生成同名应用时，每份源码都有自己的持久化标识', async t => {
+  const parent = await realpath(await mkdtemp(join(tmpdir(), 'ed-books-')))
+  t.after(() => rm(parent, {recursive: true, force: true, maxRetries: 4}))
+  const source = await initialData('ledger')
+  const generate = async folder => {
+    const {dir} = await createProject(join(parent, folder), '一页账本', source)
+    const manifest = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
+    assert.match(manifest.dataId, /^[\da-f-]{36}$/)
+    const opened = await openProject(dir)
+    assert.deepEqual(opened.design, source.design)
+    assert.equal(opened.code, source.code)
+    return manifest.dataId
+  }
+  assert.notEqual(await generate('甲'), await generate('乙'))
+})
+
 test('定义与多行手写代码原样重开，不执行源文件', async t => {
   const project = await blank(t)
   const expected = {design: project.design, code: "throw Error('仅在运行时执行')\r\n// 手写代码\r\n"}

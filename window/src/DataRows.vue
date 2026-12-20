@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="viewport"
     class="kit-data"
     :class="{'kit-tree': tree}"
     :role="tree ? 'tree' : undefined"
@@ -38,7 +39,7 @@
     <table v-else :aria-label="item.name" :aria-rowcount="item.rows.length + 1">
       <thead>
         <tr aria-rowindex="1">
-          <th v-for="(column, i) in item.columns" :key="i">{{ column }}</th>
+          <th v-for="(column, i) in item.columns" :key="i" :title="column">{{ column }}</th>
         </tr>
       </thead>
       <tbody>
@@ -60,7 +61,7 @@
 </template>
 
 <script setup>
-import {computed, ref} from 'vue'
+import {computed, ref, useTemplateRef, watch} from 'vue'
 import {ChevronRight, File, Folder} from '@lucide/vue'
 import TableRow from './TableRow.vue'
 import {expandedRows, rowRange, treeNodes} from './rows.js'
@@ -68,7 +69,17 @@ import {expandedRows, rowRange, treeNodes} from './rows.js'
 const {item} = defineProps(['item'])
 const emit = defineEmits(['select'])
 const collapsed = ref(new Set())
+const viewport = useTemplateRef('viewport')
 const scrollTop = ref(0)
+// A replaced table can represent a new search or month. Keeping the old
+// scroll offset would hide the first matches. Cell edits preserve the offset.
+watch(
+  () => item.rows,
+  () => {
+    scrollTop.value = 0
+    if (viewport.value) viewport.value.scrollTop = 0
+  }
+)
 const tree = computed(() => item.type === 'tree')
 const nodes = computed(() => treeNodes(item.items))
 const rows = computed(() => (tree.value ? expandedRows(nodes.value, collapsed.value) : item.rows))

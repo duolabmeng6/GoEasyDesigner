@@ -13,7 +13,7 @@ const {
   watchProject
 } = require('./projects.cjs')
 const {agentStatus, generate} = require('./agents.cjs')
-const {createProjectWindow} = require('../window/host.cjs')
+const {createProjectWindow, canCloseProject} = require('../window/host.cjs')
 const {packageProject} = require('../window/package.cjs')
 
 const isMac = process.platform === 'darwin'
@@ -347,7 +347,13 @@ async function createStudio() {
         return
       }
     }
-    if (running && !running.isDestroyed()) running.destroy()
+    if (running && !running.isDestroyed()) {
+      if (!canCloseProject(running)) {
+        event.preventDefault()
+        return
+      }
+      running.destroy()
+    }
     if (generating) {
       event.preventDefault()
       win.hide()

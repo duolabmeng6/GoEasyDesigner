@@ -14,7 +14,7 @@ import * as api from '../window/api.js'
 import {initialData} from '../desktop/projects.cjs'
 
 test('内置模板只绑定存在的 JavaScript 导出函数', async () => {
-  for (const kind of ['blank', 'hello', 'gallery']) {
+  for (const kind of ['blank', 'hello', 'gallery', 'ledger']) {
     const {design, code} = await initialData(kind)
     assert.deepEqual(missingHandlers(design, code), [])
   }

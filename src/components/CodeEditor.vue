@@ -157,6 +157,7 @@ import {typeIcons} from '../core/icons.js'
 const s = inject(studioKey)
 const help = [
   ...apiHelp,
+  ['窗口.有未保存内容', '窗口.有未保存内容 = true', '有改动时关闭前提醒。保存或清空后设回 false'],
   ...windowCalls.map(([name, sample, info]) => ['窗口.' + name, 'await 窗口.' + sample, info])
 ]
 const container = ref()

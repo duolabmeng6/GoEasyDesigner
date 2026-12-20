@@ -156,6 +156,9 @@ export function suggestions(design, before, query = '') {
     options = symbols(design).components
   } else if (before.endsWith('窗口.')) {
     options.push(candidate('标题', '标题', '当前窗口的标题'))
+    options.push(
+      candidate('有未保存内容', '有未保存内容', '设为 true 后关闭时询问是否放弃，保存后设为 false')
+    )
     for (const [name, sample, info] of windowCalls)
       options.push(candidate(name, sample, 'await 窗口.' + sample + ' · ' + info, 'function'))
   } else if (before.endsWith('事件.')) {

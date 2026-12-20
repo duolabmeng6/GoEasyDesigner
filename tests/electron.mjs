@@ -32,8 +32,9 @@ export async function sandbox() {
   const apps = new Set()
   const errors = []
 
-  async function launch({binary, args = [], dialogs = true} = {}) {
-    const profile = await mkdtemp(join(home, 'profile-'))
+  async function launch({binary, args = [], dialogs = true, profileName} = {}) {
+    const profile = profileName ? join(home, profileName) : await mkdtemp(join(home, 'profile-'))
+    if (profileName) await mkdir(profile, {recursive: true})
     const env = {...process.env, HOME: home}
     delete env.ELECTRON_RUN_AS_NODE
     const instance = await electron.launch({
@@ -164,7 +165,7 @@ export async function checkStandalone(app, page, name) {
   ]) {
     await assert.rejects(access(join(appPath, file)), {code: 'ENOENT'})
   }
-  await checkPopup(app, page, name)
+  if (name) await checkPopup(app, page, name)
 }
 
 export function executable(dir, name) {

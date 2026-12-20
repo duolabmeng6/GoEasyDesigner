@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="jade" x1="0.14" y1="0" x2="0.88" y2="1">
+      <stop stop-color="#278E7E"/>
+      <stop offset=".54" stop-color="#12685E"/>
+      <stop offset="1" stop-color="#0A4543"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0.2" y1="0" x2="0.72" y2="1">
+      <stop stop-color="#FFFFF9"/>
+      <stop offset="1" stop-color="#EAFAF0"/>
+    </linearGradient>
+    <linearGradient id="tab" x1="0" y1="0" x2=".65" y2=".9">
+      <stop stop-color="#FFAF78"/>
+      <stop offset="1" stop-color="#F27D4D"/>
+    </linearGradient>
+    <linearGradient id="rings" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#F6FFF8"/>
+      <stop offset="1" stop-color="#B1E3D2"/>
+    </linearGradient>
+  </defs>
+  <rect x="62" y="62" width="900" height="900" rx="210" fill="url(#jade)"/>
+  <rect x="67" y="67" width="890" height="890" rx="205" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="10"/>
+  <rect x="250" y="218" width="550" height="638" rx="82" fill="#073835" fill-opacity=".36"/>
+  <rect x="244" y="200" width="550" height="626" rx="76" fill="#9ED7C6"/>
+  <rect x="244" y="184" width="550" height="610" rx="76" fill="url(#paper)"/>
+  <path d="M320 184h22v610h-22c-42 0-76-34-76-76V260c0-42 34-76 76-76z" fill="#D3F0E4"/>
+  <path d="M616 184h106v141l-53-35-53 35z" fill="url(#tab)"/>
+  <g fill="#177567">
+    <circle cx="292" cy="324" r="39"/>
+    <circle cx="292" cy="490" r="39"/>
+    <circle cx="292" cy="656" r="39"/>
+  </g>
+  <g fill="url(#rings)">
+    <rect x="182" y="300" width="134" height="48" rx="24"/>
+    <rect x="182" y="466" width="134" height="48" rx="24"/>
+    <rect x="182" y="632" width="134" height="48" rx="24"/>
+  </g>
+  <path d="M433 360l110 139 110-139M543 499v176M429 503h228M429 593h228" stroke="#115F56" stroke-width="53" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+</svg>

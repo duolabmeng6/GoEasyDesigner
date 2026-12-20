@@ -7,7 +7,7 @@
     @click="emit('select', index)"
     @keydown.enter="emit('select', index)"
   >
-    <td v-for="i in columns" :key="i">{{ row[i - 1] }}</td>
+    <td v-for="i in columns" :key="i" :title="row[i - 1]">{{ row[i - 1] }}</td>
   </tr>
 </template>
 

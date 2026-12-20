@@ -2,6 +2,7 @@ const {contextBridge, ipcRenderer} = require('electron')
 
 contextBridge.exposeInMainWorld('窗口服务', {
   读取设计: () => ipcRenderer.invoke('window:design'),
+  标记修改: edited => ipcRenderer.send('window:edited', edited === true),
   读取数据: () => ipcRenderer.invoke('window:data-read'),
   保存数据: raw => ipcRenderer.invoke('window:data-save', raw),
   导出表格: (rows, name) => ipcRenderer.invoke('window:csv', rows, name),

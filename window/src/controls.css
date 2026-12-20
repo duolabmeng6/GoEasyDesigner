@@ -393,6 +393,7 @@
   border-spacing: 0;
   text-align: left;
   font: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .kit-data th,
 .kit-data td {

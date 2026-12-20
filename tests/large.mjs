@@ -285,6 +285,17 @@ export function 更新行(事件) {
   await last.waitFor()
   await table.getByText('已到达', {exact: true}).waitFor()
   assert.equal(await table.locator('tr[aria-selected=true]').count(), 1)
+  const note = '这是一条需要悬停才能完整查看的长备注'
+  await child.evaluate(async note => {
+    const {组件} = await import('./api.js')
+    const grid = 组件.表格1
+    grid.值 = -1
+    grid.数据 = [[note, '上海', '新结果'], ...grid.数据.slice(0, 2500)]
+  }, note)
+  const first = table.getByText(note, {exact: true})
+  await first.waitFor()
+  assert.equal(await first.getAttribute('title'), note)
+  assert.equal(await table.evaluate(el => el.scrollTop), 0)
   await stop(page, child)
   assert.deepEqual(test.errors, [])
   await app.close()

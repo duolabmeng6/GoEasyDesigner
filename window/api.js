@@ -1,6 +1,16 @@
 // Only this small API crosses the renderer boundary. No Node.js globals are exposed.
 export const 组件 = Object.create(null)
+let edited = false
 export const 窗口 = {
+  get 有未保存内容() {
+    return edited
+  },
+  set 有未保存内容(value) {
+    const next = Boolean(value)
+    if (next === edited) return
+    window.窗口服务.标记修改(next)
+    edited = next
+  },
   async 读取数据() {
     const raw = await window.窗口服务.读取数据()
     return raw === null ? null : JSON.parse(raw)

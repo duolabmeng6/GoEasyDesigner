@@ -236,7 +236,7 @@ test('按语法树同步直接组件引用。忽略字符串、注释、相似�
 })
 
 test('所有本地方案可叠加于三种模板，支持窄窗口并保留原有函数', async () => {
-  for (const name of ['hello', 'gallery', 'blank']) {
+  for (const name of ['hello', 'gallery', 'blank', 'ledger']) {
     const source = await initialData(name)
     const previous = copy(source)
     let step = source

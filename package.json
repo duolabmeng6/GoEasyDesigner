@@ -23,14 +23,16 @@
     "check": "pnpm run format:check && pnpm run lint && pnpm test && vite build",
     "bench": "pnpm run build && node tests/performance.mjs",
     "bench:compare": "node tests/compare.mjs",
-    "test:e2e": "pnpm run build && node tests/desktop.mjs && node tests/editor.mjs && node tests/controls.mjs && node tests/large.mjs && node tests/assistant.mjs && node tests/storage.mjs",
+    "test:e2e": "pnpm run build && node tests/desktop.mjs && node tests/editor.mjs && node tests/controls.mjs && node tests/large.mjs && node tests/assistant.mjs && node tests/storage.mjs && node tests/ledger.mjs",
     "demo": "pnpm run build:window && node scripts/demo.mjs",
+    "ledger": "pnpm run build:window && node scripts/demo.mjs out 一页账本 ledger",
     "package": "pnpm run build && node scripts/package.mjs",
     "package:demo": "pnpm run build:window && node scripts/package.mjs --demo",
+    "package:ledger": "pnpm run build:window && node scripts/package.mjs --ledger",
     "format": "prettier --write desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
     "format:check": "prettier --check desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
     "test:packaged": "node scripts/test-packaged.mjs",
-    "package:all": "pnpm run build && node scripts/package.mjs && node scripts/package.mjs --demo",
+    "package:all": "pnpm run build && node scripts/package.mjs && node scripts/package.mjs --demo && node scripts/package.mjs --ledger",
     "archive": "node scripts/archive.mjs"
   },
   "dependencies": {

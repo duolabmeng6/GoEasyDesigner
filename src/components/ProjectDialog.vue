@@ -30,6 +30,13 @@
               <i></i>
               <i></i>
             </span>
+            <span v-else-if="type === 'ledger'" class="ledger-thumb" aria-hidden="true">
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+            </span>
             <Plus v-else :size="23" />
           </span>
           <b>{{ title }}</b>
@@ -123,7 +130,8 @@ const name = ref()
 const templates = [
   ['blank', '空白窗口', '从第一个控件开始'],
   ['hello', '问候卡片', '中文弹窗与计数'],
-  ['gallery', '旅行清单', '全部控件联动示例']
+  ['gallery', '旅行清单', '全部控件联动示例'],
+  ['ledger', '一页账本', '本机存档与表格导出']
 ]
 const descriptions = {
   discard: '“' + s.name + '”的设计与事件代码已更改。切换项目前可以保存这些更改。',
@@ -132,7 +140,10 @@ const descriptions = {
 }
 function choose(type) {
   model.template = type
-  if (['我的应用', '问候卡片', '旅行清单'].includes(model.name))
+  if (
+    model.name === '我的应用' ||
+    templates.some(([kind, title]) => kind !== 'blank' && model.name === title)
+  )
     model.name = type === 'blank' ? '我的应用' : templates.find(row => row[0] === type)[1]
 }
 function cancel() {

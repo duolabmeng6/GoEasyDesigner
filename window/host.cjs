@@ -3,6 +3,27 @@ const {randomUUID} = require('node:crypto')
 const path = require('node:path')
 const {dataFile, openData, exportTable} = require('./data.cjs')
 
+const edited = new WeakSet()
+
+// A project can ask for a native confirmation but cannot prevent the user
+// from closing it. The same check protects a child when its designer exits.
+function canCloseProject(win) {
+  if (!edited.has(win)) return true
+  const decision = dialog.showMessageBoxSync(win, {
+    type: 'warning',
+    title: '仍有未保存的内容',
+    message: '要放弃尚未保存的内容并关闭窗口吗？',
+    detail: '继续编辑可以返回窗口保存。放弃后，这些改动将丢失。',
+    buttons: ['继续编辑', '放弃并关闭'],
+    cancelId: 0,
+    defaultId: 0,
+    noLink: true
+  })
+  if (decision === 1) return true
+  if (!win.isDestroyed()) win.focus()
+  return false
+}
+
 // Each application has its own in-memory session and sender-scoped IPC handlers.
 // Opening a project in the designer never imports its main process or event code.
 async function createProjectWindow(directory, design, {onClose, onLog, applicationId} = {}) {
@@ -46,6 +67,15 @@ async function createProjectWindow(directory, design, {onClose, onLog, applicati
       return fn(...args)
     })
   const data = openData(dataFile(app.getPath('userData'), directory, applicationId))
+  contents.ipc.on('window:edited', (event, value) => {
+    if (event.senderFrame !== contents.mainFrame || typeof value !== 'boolean') return
+    if (value) edited.add(win)
+    else edited.delete(win)
+    if (process.platform === 'darwin') win.setDocumentEdited(value)
+  })
+  win.on('close', event => {
+    if (!canCloseProject(win)) event.preventDefault()
+  })
   handle('window:data-read', () => data.read())
   handle('window:data-save', raw => data.save(raw))
   handle('window:csv', (rows, name) => exportTable(dialog, win, rows, name))
@@ -64,7 +94,7 @@ async function createProjectWindow(directory, design, {onClose, onLog, applicati
       message: String(message).slice(0, 10000),
       buttons: confirm ? ['确定', '取消'] : ['确定'],
       cancelId: confirm ? 1 : 0,
-      defaultId: 0,
+      defaultId: confirm ? 1 : 0,
       noLink: true
     })
     return result.response === 0
@@ -87,4 +117,4 @@ async function createProjectWindow(directory, design, {onClose, onLog, applicati
   }
 }
 
-module.exports = {createProjectWindow}
+module.exports = {createProjectWindow, canCloseProject}

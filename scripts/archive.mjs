@@ -20,9 +20,9 @@ if (!['win32', 'linux', 'darwin'].includes(platform) || !['x64', 'arm64'].includ
 const output = resolve(destination)
 await mkdir(output, {recursive: true})
 const sums = []
-for (const name of ['ElectronDesigner', 'HelloWindow']) {
+for (const name of ['ElectronDesigner', 'HelloWindow', '一页账本']) {
   const folder = [name, platform, arch].join('-')
-  const file = folder + '.zip'
+  const file = folder.replace('一页账本', 'OnePageLedger') + '.zip'
   const archive = join(output, file)
   const cwd = resolve('release')
   const options = {cwd, stdio: 'inherit'}

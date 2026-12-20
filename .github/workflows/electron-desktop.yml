@@ -62,10 +62,11 @@ jobs:
           pnpm --dir out/HelloWindow install --frozen-lockfile
           pnpm --dir out/HelloWindow run build
           node out/HelloWindow/designer.cjs check
-      - name: Package the designer and demo
+      - name: Package the designer and standalone applications
         run: |
           node scripts/package.mjs
           node scripts/package.mjs --demo
+          node scripts/package.mjs --ledger
       - name: Exercise the packaged apps on the native desktop
         if: runner.os != 'Linux'
         env:
