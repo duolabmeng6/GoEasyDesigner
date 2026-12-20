@@ -205,7 +205,8 @@ import {
   Undo2
 } from '@lucide/vue'
 import icon from '../../assets/icon.svg'
-import {studioKey, modes, themes} from '../core/studio.js'
+import {studioKey, modes} from '../core/studio.js'
+import {themes} from '../core/properties.js'
 
 const s = inject(studioKey)
 const modeIcons = {design: SquareDashedMousePointer, code: CodeXml, preview: Eye}

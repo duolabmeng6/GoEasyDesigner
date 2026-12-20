@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {typeIcons} from '../src/core/icons.js'
+import {propertyOptions, propertyLabels} from '../src/core/properties.js'
 import {
   ROOT,
   MAX_DEPTH,
@@ -25,6 +26,26 @@ import {
   snapCoordinate,
   snapshotHistory
 } from '../src/core/editing.js'
+
+test('属性面板和改动审阅共用中文选项，默认值与原类型一致', () => {
+  const design = newWindow()
+  for (const type of Object.keys(controls)) {
+    const item = type === ROOT ? design.window : makeControl(type, '示例', 0, 0)
+    for (const [key, value] of Object.entries(item)) {
+      if (key !== 'id') assert.match(propertyLabels[key], /\p{Script=Han}/u, type + ' 缺少属性名称 ' + key)
+      const options = propertyOptions[key]
+      if (!options) continue
+      assert.ok(
+        options.some(([id]) => id === value),
+        type + ' 默认值不在选项中 ' + key
+      )
+      for (const [id, label] of options) {
+        assert.equal(typeof id, typeof value)
+        assert.match(label, /\p{Script=Han}/u)
+      }
+    }
+  }
+})
 
 test('控件库与文档类型一致，所有默认控件可序列化并重开', () => {
   const design = newWindow('测试窗口')

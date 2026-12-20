@@ -17,7 +17,6 @@ import {createAssistant} from '../assistant/session.js'
 import {addControl, setFrame, changeParent, reorder, collect, paste, snapshotHistory} from './editing.js'
 
 export const studioKey = Symbol('studio')
-export const themes = {system: '跟随系统', light: '浅色', dark: '深色'}
 export const modes = {design: '设计', code: '代码', preview: '预览'}
 
 export function createStudio(bridge) {

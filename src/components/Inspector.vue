@@ -66,7 +66,7 @@
         <template v-if="s.ids.length === 1">
           <section v-if="isWindow" class="inspector-section">
             <h3>窗口外观</h3>
-            <Field prop="theme" label="外观" :options="Object.entries(themes)" />
+            <Field prop="theme" label="外观" :options="propertyOptions.theme" />
             <div class="field">
               <span>强调色</span>
               <div class="swatches">
@@ -93,51 +93,13 @@
           <section v-if="hasAppearance" class="inspector-section">
             <h3>{{ item.type === 'input' || item.type === 'textarea' ? '输入' : '外观' }}</h3>
             <template v-if="item.type === 'button'">
-              <Field
-                label="样式"
-                prop="variant"
-                :options="[
-                  ['primary', '主要'],
-                  ['secondary', '标准'],
-                  ['plain', '无边框'],
-                  ['destructive', '危险操作']
-                ]"
-              />
-              <Field
-                label="图标"
-                prop="icon"
-                :options="[
-                  ['', '无'],
-                  ['send', '纸飞机'],
-                  ['plus', '添加'],
-                  ['heart', '心形'],
-                  ['check', '勾选'],
-                  ['star', '星标'],
-                  ['share', '分享']
-                ]"
-              />
+              <Field label="样式" prop="variant" :options="propertyOptions.variant" />
+              <Field label="图标" prop="icon" :options="propertyOptions.icon" />
             </template>
             <template v-if="item.type === 'label'">
               <Field prop="size" label="字号" :min="9" :max="120" />
-              <Field
-                prop="weight"
-                label="字重"
-                :options="[
-                  [400, '常规'],
-                  [500, '中等'],
-                  [600, '半粗'],
-                  [700, '粗体']
-                ]"
-              />
-              <Field
-                prop="align"
-                label="对齐"
-                :options="[
-                  ['left', '左对齐'],
-                  ['center', '居中'],
-                  ['right', '右对齐']
-                ]"
-              />
+              <Field prop="weight" label="字重" :options="propertyOptions.weight" />
+              <Field prop="align" label="对齐" :options="propertyOptions.align" />
               <div class="field">
                 <span>文字颜色</span>
                 <ColorWell prop="color" label="文字颜色" />
@@ -148,16 +110,7 @@
               <Field prop="placeholder" label="占位文字" />
               <Field v-if="'password' in item" prop="password" label="密码显示" />
             </template>
-            <Field
-              v-if="item.type === 'picture'"
-              prop="art"
-              label="插图"
-              :options="[
-                ['morning', '山湖晨曦'],
-                ['night', '静谧夜色'],
-                ['forest', '青山湖畔']
-              ]"
-            />
+            <Field v-if="item.type === 'picture'" prop="art" label="插图" :options="propertyOptions.art" />
             <Field v-if="'radius' in item" prop="radius" label="圆角" :min="0" :max="100" />
             <Field v-if="'border' in item" prop="border" label="边框" />
             <div v-if="'background' in item" class="field">
@@ -290,7 +243,8 @@ import {
 import {controls, eventLabels, ROOT} from '../../window/src/model.js'
 import {functionsIn} from '../core/events.js'
 import {typeIcons} from '../core/icons.js'
-import {studioKey, themes} from '../core/studio.js'
+import {studioKey} from '../core/studio.js'
+import {propertyOptions} from '../core/properties.js'
 import Field from './Field.vue'
 import {LONG_LIST} from '../core/editing.js'
 import ListSelection from './ListSelection.vue'

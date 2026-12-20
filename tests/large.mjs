@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
+import {writeFile, readFile} from 'node:fs/promises'
+import {revision} from '../src/assistant/changes.js'
 import {createProject, openProject} from '../desktop/projects.cjs'
 import {makeControl, newWindow} from '../window/src/model.js'
-import {mac, mod, openDesign, run, sandbox, stop} from './electron.mjs'
+import {mac, mod, openDesign, run, sandbox, screenshot, stop} from './electron.mjs'
 import {dataProject} from './data.mjs'
 
 function largeDesign() {
@@ -25,6 +27,64 @@ async function scrollToEnd(list) {
     el.scrollTop = el.scrollHeight
   })
 }
+async function checkReview(page, dir, model) {
+  const plan = {
+    version: 1,
+    base: await revision(model),
+    title: '统一按钮样式',
+    changes: model.design.controls.map(({name}) => ({op: 'set', name, props: {variant: 'secondary'}}))
+  }
+  await writeFile(join(dir, 'designer.plan.json'), JSON.stringify(plan))
+  await page.getByRole('button', {name: '审阅方案', exact: true}).click()
+  const review = page.locator('dialog.review')
+  const action = name => review.getByRole('button', {name, exact: true})
+  const lookup = review.getByLabel('搜索改动')
+  await lookup.waitFor()
+  assert.ok((await review.locator('.review-list details').count()) < 100)
+  assert.equal(await review.locator('.review-list dd').count(), 0)
+  await action('下一页改动').click()
+  await review.locator('summary', {hasText: '按钮31'}).waitFor()
+  await action('上一页改动').click()
+  await lookup.fill('不相关')
+  await review.getByText('没有匹配的改动').waitFor()
+  await lookup.press('Escape')
+  assert.equal(await lookup.inputValue(), '')
+  await lookup.fill('an240bdj')
+  await lookup.dispatchEvent('keydown', {key: 'Enter', isComposing: true})
+  assert.equal(await review.locator('details[open]').count(), 0)
+  await lookup.press('Enter')
+  const mark = review.locator('.review-outline')
+  await mark.waitFor()
+  await review.locator('details[open] dd del', {hasText: '主要'}).waitFor()
+  await review.locator('details[open] dd span', {hasText: '标准'}).waitFor()
+  const width = model.design.controls.at(-1).width
+  const checkFocus = async () => {
+    const box = await mark.boundingBox()
+    const pane = await review.locator('.review-preview').boundingBox()
+    assert.equal(box.width, width)
+    assert.ok(
+      box.x >= pane.x &&
+        box.y >= pane.y &&
+        box.x + box.width <= pane.x + pane.width &&
+        box.y + box.height <= pane.y + pane.height
+    )
+  }
+  await checkFocus()
+  await action('修改前').click()
+  await checkFocus()
+  await action('适合窗口').click()
+  assert.ok((await mark.boundingBox()).width < width)
+  await action('原始大小').click()
+  await checkFocus()
+  await screenshot(page, 'review-search')
+  await action('丢弃方案').click()
+  await review.waitFor({state: 'detached'})
+  await page.getByRole('button', {name: '关闭 AI 协作'}).click()
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'design.json'), 'utf8')), model.design)
+  assert.equal(await readFile(join(dir, 'event.js'), 'utf8'), model.code)
+  assert.equal(await page.locator('.project-name .modified-dot').count(), 0)
+  console.log('通过  批量改动分页与拼音搜索，原尺寸定位、前后对照、丢弃后保留设计和代码')
+}
 const test = await sandbox()
 try {
   const {app, page} = await test.launch({binary: process.env.ED_DESIGNER})
@@ -32,7 +92,9 @@ try {
     const {dir} = await createProject(test.projects, name, model)
     await openDesign(app, page, join(dir, 'design.json'))
   }
-  await show('多控件', largeDesign())
+  const controlsProject = largeDesign()
+  await show('多控件', controlsProject)
+  await checkReview(page, join(test.projects, '多控件'), controlsProject)
   await page.getByRole('button', {name: '图层', exact: true}).click()
   const list = page.locator('.layer-list')
   assert.ok((await list.locator('.layer-row').count()) < 100)

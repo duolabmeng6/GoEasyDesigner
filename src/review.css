@@ -91,6 +91,34 @@ dialog.review {
 .review-list h3 span {
   margin-left: auto;
 }
+.review-filters {
+  position: sticky;
+  top: -16px;
+  background: var(--panel);
+  padding: 14px 0 10px;
+  margin-top: -14px;
+  z-index: 1;
+}
+.review-filters .search {
+  margin: 0 4px;
+}
+.review-filters > small {
+  display: block;
+  margin: 7px 5px 0;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.review-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.review-filters ~ details {
+  scroll-margin-top: 124px;
+}
 .review-list summary,
 .review-code-item {
   list-style: none;
@@ -221,10 +249,18 @@ dialog.review {
   box-shadow: inset 3px 0 var(--success);
 }
 .review-preview {
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   background:
     radial-gradient(var(--dots) 0.8px, transparent 0.9px) center / 16px 16px,
     var(--stage);
+}
+.review-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  overflow: clip;
 }
 .review-window {
   position: absolute;

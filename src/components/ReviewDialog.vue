@@ -31,27 +31,13 @@
           </summary>
           <p v-for="warning in warnings" :key="warning">{{ warning }}</p>
         </details>
-        <h3>
-          控件改动
-          <span>{{ item.rows.length }}</span>
-        </h3>
-        <details v-for="row in item.rows" :key="row.node.id" :class="row.kind" @toggle="locate(row, $event)">
-          <summary>
-            <component :is="typeIcons[row.node.type]" :size="15" />
-            <span :title="row.node.name">{{ row.node.name }}</span>
-            <small>{{ kinds[row.kind] }}</small>
-            <ChevronRight :size="12" />
-          </summary>
-          <dl>
-            <template v-for="key in fields(row)" :key="key">
-              <dt>{{ labels[key] || key }}</dt>
-              <dd>
-                <del v-if="row.prev">{{ display(key, row.prev[key]) }}</del>
-                <span>{{ display(key, row.node[key]) }}</span>
-              </dd>
-            </template>
-          </dl>
-        </details>
+        <ReviewChanges
+          :rows="item.rows"
+          :before="item.before.design"
+          :after="item.after.design"
+          :focused="focused"
+          @locate="locate"
+        />
         <p v-if="item.reordered">图层顺序有改动</p>
         <p v-if="!item.rows.length && !item.reordered">控件没有变化</p>
         <button v-if="hasCode" class="review-code-item" :aria-pressed="code" @click="code = true">
@@ -84,7 +70,19 @@
             <span v-if="hasCode">{{ full ? '完整代码' : 'event.js' }}</span>
             <span v-else>代码没有变化</span>
           </template>
-          <span v-else>{{ win.width }} × {{ win.height }} · {{ Math.round(scale * 100) }}%</span>
+          <template v-else>
+            <span>{{ win.width }} × {{ win.height }} · {{ Math.round(scale * 100) }}%</span>
+            <button
+              v-if="fit < 1"
+              class="icon-button small"
+              :aria-label="zoomLabel"
+              :title="zoomLabel"
+              @click="actual = scale !== 1"
+            >
+              <Maximize v-if="scale === 1" :size="15" />
+              <ZoomIn v-else :size="15" />
+            </button>
+          </template>
         </div>
         <div v-if="code" :key="full + '-' + useAfter" class="review-script">
           <template v-if="full || !hasCode">
@@ -99,29 +97,37 @@
         </div>
         <div v-show="!code" ref="preview" class="review-preview">
           <div
+            class="review-canvas"
             :style="{
-              width: win.width + 'px',
-              height: win.height + 40 + 'px',
-              transform: 'translate(-50%, -50%) scale(' + scale + ')'
+              width: Math.ceil(win.width * scale) + 44 + 'px',
+              height: Math.ceil((win.height + 40) * scale) + 44 + 'px'
             }"
-            class="review-window"
-            inert
           >
-            <div class="window-chrome">
-              <span class="traffic-lights" aria-hidden="true">
-                <i></i>
-                <i></i>
-                <i></i>
-              </span>
-              <span class="window-caption">{{ win.text }}</span>
+            <div
+              :style="{
+                width: win.width + 'px',
+                height: win.height + 40 + 'px',
+                transform: 'translate(-50%, -50%) scale(' + scale + ')'
+              }"
+              class="review-window"
+              inert
+            >
+              <div class="window-chrome">
+                <span class="traffic-lights" aria-hidden="true">
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                </span>
+                <span class="window-caption">{{ win.text }}</span>
+              </div>
+              <KitSurface
+                :key="String(useAfter)"
+                :design="view.design"
+                :editing="true"
+                :is-active="isActive"
+              />
+              <div v-if="view.outline" class="review-outline" :style="view.outline"></div>
             </div>
-            <KitSurface
-              :key="String(useAfter)"
-              :design="view.design"
-              :editing="true"
-              :is-active="n => view.reveal.has(n.id)"
-            />
-            <div v-if="view.outline" class="review-outline" :style="view.outline"></div>
           </div>
         </div>
       </div>
@@ -154,10 +160,21 @@
 </template>
 
 <script setup>
-import {computed, inject, onBeforeUnmount, onMounted, ref} from 'vue'
-import {ChevronRight, CircleAlert, CodeXml, FileCode2, Files, PanelsTopLeft, Sparkles} from '@lucide/vue'
+import {computed, inject, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {
+  ChevronRight,
+  CircleAlert,
+  CodeXml,
+  FileCode2,
+  Files,
+  PanelsTopLeft,
+  Sparkles,
+  Maximize,
+  ZoomIn
+} from '@lucide/vue'
 import {studioKey} from '../core/studio.js'
-import {typeIcons} from '../core/icons.js'
+import ReviewChanges from './ReviewChanges.vue'
+import {propertyLabels as labels} from '../core/properties.js'
 import {ROOT, indexDesign, absolutePosition, eventLabels} from '../../window/src/model.js'
 import KitSurface from '../../window/src/KitSurface.vue'
 import '../review.css'
@@ -180,14 +197,16 @@ const preview = ref()
 const area = ref([500, 330])
 const doc = computed(() => (useAfter.value ? item.after : item.before))
 const focused = ref('')
-function locate(row, event) {
-  if (!event.target.open) {
-    if (focused.value === row.node.id) focused.value = ''
-    return
-  }
-  focused.value = row.node.id
+const actual = ref(null)
+function locate(row) {
+  focused.value = row?.node.id ?? ''
+  actual.value = null
+  if (!row) return
   useAfter.value = row.kind !== 'removed'
   code.value = false
+}
+function isActive(node) {
+  return view.value.reveal.has(node.id)
 }
 const view = computed(() => {
   const design = doc.value.design
@@ -212,11 +231,34 @@ const view = computed(() => {
   return {design: display, reveal, outline}
 })
 const win = computed(() => doc.value.design.window)
-const scale = computed(() =>
+const fit = computed(() =>
   Math.max(
     0.01,
     Math.min(1, (area.value[0] - 44) / win.value.width, (area.value[1] - 44) / (win.value.height + 40))
   )
+)
+// A full window is useful for orientation. At small scales locate a change
+// at 1:1, without altering the editor zoom or the actual tab selection.
+const scale = computed(() => ((actual.value ?? (view.value.outline && fit.value < 0.7)) ? 1 : fit.value))
+const zoomLabel = computed(() => (scale.value === 1 ? '适合窗口' : '原始大小'))
+watch(
+  [view, scale, code, area],
+  () => {
+    const pane = preview.value
+    if (!pane || code.value) return
+    const indicator = pane.querySelector('.review-outline')
+    if (scale.value !== 1 || !indicator) {
+      pane.scrollTo(0, 0)
+      return
+    }
+    const bounds = pane.getBoundingClientRect()
+    const box = indicator.getBoundingClientRect()
+    pane.scrollBy(
+      box.left - bounds.left + (box.width - pane.clientWidth) / 2,
+      box.top - bounds.top + (box.height - pane.clientHeight) / 2
+    )
+  },
+  {flush: 'post'}
 )
 const warnings = computed(() => layoutWarnings(item.after.design))
 const diff = computed(() => changedLines(item.before.code, item.after.code))
@@ -244,34 +286,6 @@ const reason = computed(
           ? '请先对比磁盘上的外部改动。'
           : '')
 )
-const kinds = {added: '新增', updated: '修改', removed: '移除'}
-const labels = {
-  name: '名称',
-  parent: '父级',
-  text: '文本',
-  x: '左边',
-  y: '顶边',
-  width: '宽度',
-  height: '高度',
-  events: '事件',
-  background: '背景色',
-  color: '颜色',
-  accent: '强调色',
-  weight: '字重',
-  size: '字号',
-  disabled: '禁用',
-  hidden: '隐藏',
-  items: '选项',
-  value: '值',
-  page: '页面',
-  theme: '主题',
-  icon: '图标',
-  variant: '样式',
-  placeholder: '占位符',
-  radius: '圆角',
-  checked: '选中',
-  align: '对齐'
-}
 function localize(label) {
   return label
     .split(' · ')
@@ -305,20 +319,6 @@ function lineRange({start, end}) {
   if (start === undefined) return '完整文件'
   if (end < start) return '无'
   return start === end ? '第 ' + start + ' 行' : '第 ' + start + ' 至 ' + end + ' 行'
-}
-function fields(row) {
-  return row.prev ? row.keys : Object.keys(row.node).filter(k => !['id', 'name', 'type'].includes(k))
-}
-function display(key, value) {
-  if (value === undefined || value === '') return '—'
-  if (key === 'events')
-    return (
-      Object.entries(value)
-        .map(([k, v]) => eventLabels[k] + ' → ' + v)
-        .join('\n') || '无'
-    )
-  if (typeof value === 'boolean') return value ? '是' : '否'
-  return typeof value === 'object' ? JSON.stringify(value) : value
 }
 function back() {
   if (!s.busy) ai.dismiss(false)
