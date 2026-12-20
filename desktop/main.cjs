@@ -55,14 +55,15 @@ async function activate(next) {
     recents = [dir, ...recents.filter(item => item !== dir)].slice(0, 8)
     await fs.writeFile(recentFile, JSON.stringify(recents)).catch(error => notify('log', error.message))
     try {
-      stopWatching = watchProject(
+      stopWatching = await watchProject(
         next,
         error => {
           if (project === next) notify('external', error)
         },
         exists => {
           if (project === next) notify('proposal', exists)
-        }
+        },
+        error => notify('log', '目录监听不可用，已切换到定时检查。' + error.message)
       )
     } catch (error) {
       notify('log', '无法监视文件，保存前会重新检查。' + error.message)

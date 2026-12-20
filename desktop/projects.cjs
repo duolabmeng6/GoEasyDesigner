@@ -116,36 +116,66 @@ async function hasProposal(project) {
   }
 }
 
-function watchProject(project, notify, proposal) {
-  let timer
-  let planTimer
-  const watcher = fs.watch(project.dir, {persistent: false}, (_event, filename) => {
-    if (proposal && (!filename || filename === proposalFile)) {
-      clearTimeout(planTimer)
-      planTimer = setTimeout(async () => {
-        const exists = await fsp.lstat(path.join(project.dir, proposalFile)).then(
-          stat => stat.isFile(),
-          () => false
-        )
-        proposal(exists)
-      }, 220)
-    }
-    if (filename && !names.includes(filename)) return
+// Native directory events are fast, but some filesystems can drop the first
+// event or coalesce atomic replacements. Back them up with a metadata-only
+// scan. A quiet project never needs to reread its design or event source.
+async function watchProject(project, notify, proposal, onFallback = () => {}) {
+  const files = proposal ? [...names, proposalFile] : names
+  const scan = () =>
+    Promise.all(
+      files.map(async name => {
+        const stat = await fsp.lstat(path.join(project.dir, name), {bigint: true}).catch(() => null)
+        if (!stat?.isFile()) return null
+        return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':')
+      })
+    )
+  let previous = await scan()
+  let watcher, timer
+  let closed = false
+  let version = 0
+
+  function schedule(delay) {
+    if (closed) return
     clearTimeout(timer)
+    const token = ++version
     timer = setTimeout(async () => {
-      try {
-        const raw = await rawFiles(project.dir)
-        if (changed(project.raw, raw)) notify()
-      } catch (error) {
-        notify(error.message)
+      const current = await scan()
+      if (token !== version) return
+      let error,
+        conflict = false
+      if (names.some((_, i) => previous[i] !== current[i])) {
+        try {
+          const raw = await rawFiles(project.dir)
+          conflict = changed(project.raw, raw)
+        } catch (cause) {
+          error = cause.message
+        }
       }
-    }, 220)
-  })
-  watcher.on('error', error => notify(error.message))
+      if (token !== version) return
+      if (conflict || error) notify(error)
+      if (proposal && previous.at(-1) !== current.at(-1)) proposal(current.at(-1) !== null)
+      previous = current
+      if (token === version) schedule(1500)
+    }, delay)
+    timer.unref()
+  }
+  try {
+    watcher = fs.watch(project.dir, {persistent: false}, (_event, filename) => {
+      if (!filename || files.includes(filename)) schedule(220)
+    })
+    watcher.on('error', error => {
+      watcher.close()
+      onFallback(error)
+    })
+  } catch (error) {
+    onFallback(error)
+  }
+  schedule(1500)
   return () => {
+    closed = true
+    version++
     clearTimeout(timer)
-    clearTimeout(planTimer)
-    watcher.close()
+    watcher?.close()
   }
 }
 

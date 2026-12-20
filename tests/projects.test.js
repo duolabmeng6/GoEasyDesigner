@@ -158,7 +158,7 @@ test('外部改动导致冲突，明确覆盖后才替换，保存不遗留临�
 test('监视项目时，设计器自身保存会被忽略，外部编辑可收到通知', async t => {
   const project = await blank(t)
   const changes = []
-  const close = watchProject(project, error => changes.push(error || '变更'))
+  const close = await watchProject(project, error => changes.push(error || '变更'))
   t.after(close)
   await saveProject(project, {...snapshot(project), code: '// 保存\n'})
   await new Promise(resolve => setTimeout(resolve, 380))

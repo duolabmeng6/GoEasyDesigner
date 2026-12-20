@@ -1,9 +1,18 @@
 import test from 'node:test'
+import fs from 'node:fs'
+import {setTimeout as pause} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {join, dirname} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtemp, mkdir, rm, access, readFile, writeFile, symlink, chmod} from 'node:fs/promises'
-import {createProject, initialData, checkSkills, readProposal, watchProject} from '../desktop/projects.cjs'
+import {
+  createProject,
+  initialData,
+  checkSkills,
+  readProposal,
+  watchProject,
+  saveProject
+} from '../desktop/projects.cjs'
 import {findAgent, buildPrompt, generate} from '../desktop/agents.cjs'
 import {revision, prepareChange} from '../src/assistant/changes.js'
 
@@ -127,7 +136,7 @@ test('老项目可补装缺失的技能，不替换自定义文件或跟随符�
 test('方案提醒与原始项目外部修改分开监视', async t => {
   const item = await createProject(await temp(t), '窗口', await initialData('hello'))
   const {promise, resolve, reject} = Promise.withResolvers()
-  const watcher = watchProject(item, () => reject(new Error('不应产生磁盘冲突')), resolve)
+  const watcher = await watchProject(item, () => reject(new Error('不应产生磁盘冲突')), resolve)
   const timer = setTimeout(() => reject(new Error('方案通知超时')), 5000)
   t.after(() => {
     clearTimeout(timer)
@@ -136,4 +145,44 @@ test('方案提醒与原始项目外部修改分开监视', async t => {
   await writeFile(join(item.dir, 'designer.plan.json'), '提案')
   assert.equal(await promise, true)
   assert.equal(await readProposal(item), '提案')
+})
+
+test('目录事件丢失时仍能区分方案增删、外部编辑与自身保存', async t => {
+  const item = await createProject(await temp(t), '窗口', await initialData('hello'))
+  const file = join(item.dir, 'designer.plan.json')
+  const changes = [],
+    plans = [],
+    warnings = []
+  t.mock.method(fs, 'watch', () => {
+    throw new Error('监听不可用')
+  })
+  const close = await watchProject(
+    item,
+    () => changes.push('已关闭'),
+    undefined,
+    error => warnings.push(error.message)
+  )
+  assert.deepEqual(warnings, ['监听不可用'])
+  close()
+  fs.watch.mock.mockImplementation(() => ({on() {}, close() {}}))
+  const stop = await watchProject(
+    item,
+    error => changes.push(error || '外部'),
+    exists => plans.push(exists)
+  )
+  t.after(stop)
+  const waitFor = async count => {
+    for (let i = 0; i < 120 && plans.length < count; i++) await pause(50)
+    assert.equal(plans.length, count)
+  }
+  await saveProject(item, {json: JSON.stringify(item.design), code: '// 编辑器保存\n'})
+  await writeFile(file, '新提案')
+  await waitFor(1)
+  assert.deepEqual(plans, [true])
+  assert.deepEqual(changes, [])
+  await writeFile(join(item.dir, 'event.js'), '// 外部编辑\n')
+  await rm(file)
+  await waitFor(2)
+  assert.deepEqual(plans, [true, false])
+  assert.deepEqual(changes, ['外部'])
 })
