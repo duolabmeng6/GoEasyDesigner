@@ -156,6 +156,12 @@
         <CodeXml />
         编辑事件
       </button>
+      <button :disabled="!!s.ai.busy" @click="s.ai.forSelection()">
+        <Sparkles />
+        用 AI 调整选区
+        <kbd>{{ s.isMac ? '⌘K' : 'Ctrl+K' }}</kbd>
+      </button>
+      <hr />
       <button @click="s.duplicate()">
         <Copy />
         创建副本
@@ -336,11 +342,12 @@ function showMenu(event) {
   if (preview.value) return
   event.preventDefault()
   const item = hit(event)
-  s.select(item.id)
+  if (!s.ids.includes(item.id)) s.select(item.id)
+  else if (s.active !== item) s.ids = [...s.ids.filter(id => id !== item.id), item.id]
   if (item.id !== ROOT)
     context.value = {
       x: Math.min(event.clientX, innerWidth - 200),
-      y: Math.min(event.clientY, innerHeight - 215)
+      y: Math.min(event.clientY, innerHeight - 244)
     }
 }
 

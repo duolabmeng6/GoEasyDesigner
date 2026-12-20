@@ -4,9 +4,16 @@ import {readFile, mkdtemp, rm, readdir, writeFile, realpath, symlink} from 'node
 import {execFileSync, spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {catalog, revision, prepareChange, checkProject, compareControls} from '../src/assistant/changes.js'
+import {
+  catalog,
+  revision,
+  prepareChange,
+  checkProject,
+  compareControls,
+  layoutWarnings
+} from '../src/assistant/changes.js'
 import {createProject, initialData, openProject} from '../desktop/projects.cjs'
-import {newWindow, controls} from '../window/src/model.js'
+import {newWindow, controls, makeControl} from '../window/src/model.js'
 import {projectFiles, appFiles} from '../window/package.cjs'
 
 const code = "import {弹窗, 组件} from './api.js'\r\n// 手写代码\r\n"
@@ -104,9 +111,9 @@ async function standalone(t) {
   t.after(() => rm(parent, {recursive: true, force: true, maxRetries: 4}))
   const item = await createProject(parent, '我的桌面工具', await initialData('blank', '我的桌面工具'))
   const {dir} = item
-  const run = (cmd, raw) =>
+  const run = (cmd, raw, ...args) =>
     JSON.parse(
-      execFileSync(process.execPath, [join(dir, 'designer.cjs'), cmd], {
+      execFileSync(process.execPath, [join(dir, 'designer.cjs'), cmd, ...args], {
         cwd: parent,
         encoding: 'utf8',
         input: raw
@@ -182,4 +189,52 @@ test('拒绝覆盖无关方案、无效代码和被替换的文件', async t => 
   }
   assert.match(fail('propose', raw), /文件无效/)
   assert.deepEqual((await openProject(dir)).raw, item.raw)
+})
+
+test('独立预览不带用户脚本，设计数据被当成文本，文件名不复用', async t => {
+  const {item, dir, run} = await standalone(t)
+  const value = '</script><script>throw new Error("标签")</script>'
+  const raw = await plan(item, {
+    changes: [{...add, props: {text: value}}],
+    append: append + '\n// 私有事件内容'
+  })
+  const first = run('render', raw, '-')
+  const second = run('render', raw, '-')
+  assert.equal(first.eventsEnabled, false)
+  assert.notEqual(first.preview, second.preview)
+  const html = await readFile(join(dir, first.preview), 'utf8')
+  assert.ok(!html.includes(value))
+  assert.doesNotMatch(html, /私有事件内容|祖国 你好/)
+  assert.match(html, /script-src 'sha256-/)
+  const data = JSON.parse(html.split('id="design">')[1].split('</script>')[0])
+  assert.equal(data.controls[0].text, value)
+  assert.equal((await openProject(dir)).design.controls.length, 0)
+  assert.equal(run('check').bindings, 0)
+})
+
+test('布局报告只比较同层、同一选项卡的可见控件，控制输出长度', () => {
+  const design = newWindow()
+  const box = makeControl('tabs', '标签页', 12, 16)
+  const first = makeControl('button', '确认', 10, 50, box.id)
+  const second = makeControl('label', '问候', 10, 50, box.id, 1)
+  design.controls.push(box, first, second)
+  assert.deepEqual(layoutWarnings(design), [])
+  second.page = 0
+  assert.equal(layoutWarnings(design).length, 1)
+  first.hidden = true
+  assert.equal(layoutWarnings(design).length, 0)
+  for (let n = 0; n < 10; n++) design.controls.push(makeControl('button', '重复' + n, 10, 50, box.id))
+  assert.equal(layoutWarnings(design).length, 12)
+})
+
+test('两种工具在仓库和独立应用中使用一致的项目入口', async () => {
+  for (const prefix of ['', 'window/']) {
+    const files = await Promise.all(
+      ['.agents', '.claude'].map(folder =>
+        readFile(prefix + folder + '/skills/electron-designer/SKILL.md', 'utf8')
+      )
+    )
+    assert.equal(files[0], files[1])
+    assert.ok(files[0].includes('node designer.cjs render') && files[0].includes('node designer.cjs propose'))
+  }
 })

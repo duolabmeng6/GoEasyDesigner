@@ -54,8 +54,11 @@ jobs:
       - name: Generate a standalone project and check its lockfile
         run: |
           node scripts/demo.mjs
+          node out/HelloWindow/designer.cjs check
+          node out/HelloWindow/designer.cjs render
           pnpm --dir out/HelloWindow install --frozen-lockfile
           pnpm --dir out/HelloWindow run build
+          node out/HelloWindow/designer.cjs check
       - name: Package the designer and demo
         run: |
           node scripts/package.mjs

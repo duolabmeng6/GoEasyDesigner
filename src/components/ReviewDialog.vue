@@ -35,7 +35,7 @@
           控件改动
           <span>{{ item.rows.length }}</span>
         </h3>
-        <details v-for="row in item.rows" :key="row.node.id" :class="row.kind">
+        <details v-for="row in item.rows" :key="row.node.id" :class="row.kind" @toggle="locate(row, $event)">
           <summary>
             <component :is="typeIcons[row.node.type]" :size="15" />
             <span :title="row.node.name">{{ row.node.name }}</span>
@@ -101,13 +101,27 @@
           <div
             :style="{
               width: win.width + 'px',
-              height: win.height + 'px',
+              height: win.height + 40 + 'px',
               transform: 'translate(-50%, -50%) scale(' + scale + ')'
             }"
             class="review-window"
             inert
           >
-            <KitSurface :key="String(useAfter)" :design="doc.design" :editing="true" />
+            <div class="window-chrome">
+              <span class="traffic-lights" aria-hidden="true">
+                <i></i>
+                <i></i>
+                <i></i>
+              </span>
+              <span class="window-caption">{{ win.text }}</span>
+            </div>
+            <KitSurface
+              :key="String(useAfter)"
+              :design="view.design"
+              :editing="true"
+              :is-active="n => view.reveal.has(n.id)"
+            />
+            <div v-if="view.outline" class="review-outline" :style="view.outline"></div>
           </div>
         </div>
       </div>
@@ -118,7 +132,7 @@
         {{
           item.replace ? '合并后项目无效，请选择保留的完整版本。' : '以下冲突需要选择来源，其余改动自动合并。'
         }}
-        {{ item.conflicts.join('、') }}
+        {{ item.conflicts.map(localize).join('、') }}
       </span>
       <div class="segmented" aria-label="冲突处理">
         <button :aria-pressed="item.resolution === 'local'" :disabled="!!s.busy" @click="resolve('local')">
@@ -134,6 +148,14 @@
         丢弃方案
       </button>
       <p :class="{danger: reason}" role="status">{{ reason || hint }}</p>
+      <button
+        v-if="!external && ai.agents?.[ai.provider] && !reason"
+        class="ai-link"
+        :disabled="!!s.busy || !!ai.busy"
+        @click="ai.refine()"
+      >
+        继续调整
+      </button>
       <button class="action" :disabled="!!s.busy" @click="back">返回</button>
       <button
         :class="['action', item.replace && item.resolution === 'disk' ? 'destructive' : 'primary']"
@@ -152,7 +174,7 @@ import {computed, inject, onBeforeUnmount, onMounted, ref} from 'vue'
 import {ChevronRight, CircleAlert, CodeXml, FileCode2, Files, PanelsTopLeft, Sparkles} from '@lucide/vue'
 import {studioKey} from '../core/studio.js'
 import {typeIcons} from '../core/icons.js'
-import {eventLabels} from '../../window/src/model.js'
+import {ROOT, indexDesign, absolutePosition, eventLabels} from '../../window/src/model.js'
 import KitSurface from '../../window/src/KitSurface.vue'
 import '../review.css'
 import {layoutWarnings} from '../assistant/changes.js'
@@ -172,9 +194,44 @@ const useAfter = ref(true)
 const preview = ref()
 const area = ref([500, 330])
 const doc = computed(() => (useAfter.value ? item.after : item.before))
+const focused = ref('')
+function locate(row, event) {
+  if (!event.target.open) {
+    if (focused.value === row.node.id) focused.value = ''
+    return
+  }
+  focused.value = row.node.id
+  useAfter.value = row.kind !== 'removed'
+  code.value = false
+}
+const view = computed(() => {
+  const design = doc.value.design
+  const reveal = new Set()
+  if (!focused.value || focused.value === ROOT) return {design, reveal}
+  const tree = indexDesign(design)
+  const item = tree.byId.get(focused.value)
+  if (!item) return {design, reveal}
+  const pages = new Map()
+  for (let n = item; n.parent;) {
+    reveal.add(n.id)
+    const parent = tree.byId.get(n.parent)
+    if (parent.type === 'tabs' && n.page !== parent.value) pages.set(parent.id, n.page)
+    n = parent
+  }
+  const {x, y} = absolutePosition(design, item, tree)
+  const outline = {left: x + 'px', top: y + 40 + 'px', width: item.width + 'px', height: item.height + 'px'}
+  // Review an inactive tab in a view-only copy. Never change the proposed tab.
+  const display = pages.size
+    ? {...design, controls: design.controls.map(n => (pages.has(n.id) ? {...n, value: pages.get(n.id)} : n))}
+    : design
+  return {design: display, reveal, outline}
+})
 const win = computed(() => doc.value.design.window)
 const scale = computed(() =>
-  Math.max(0.01, Math.min(1, (area.value[0] - 44) / win.value.width, (area.value[1] - 44) / win.value.height))
+  Math.max(
+    0.01,
+    Math.min(1, (area.value[0] - 44) / win.value.width, (area.value[1] - 44) / (win.value.height + 40))
+  )
 )
 const warnings = computed(() => layoutWarnings(item.after.design))
 const diff = computed(() => changedLines(item.before.code, item.after.code))
@@ -229,6 +286,12 @@ const labels = {
   radius: '圆角',
   checked: '选中',
   align: '对齐'
+}
+function localize(label) {
+  return label
+    .split(' · ')
+    .map((word, i) => (i ? labels[word] || eventLabels[word] || word : word))
+    .join(' · ')
 }
 function chooseVersion(after) {
   useAfter.value = after

@@ -1,0 +1,9 @@
+node_modules/
+out/
+.env
+.env.*
+*.log
+.DS_Store
+.designer-backup-*/
+designer-preview-*.html
+designer.plan.json

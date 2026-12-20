@@ -39,13 +39,18 @@ async function provideClients(home) {
       String.raw`#!/usr/bin/env node
     const fs=require('node:fs')
     const prompt=fs.readFileSync(0,'utf8')
-    const {base}=JSON.parse(prompt.split('当前项目 ')[1].split('\n')[0])
+    const {base,design,code}=JSON.parse(prompt.split('当前项目 ')[1].split('\n')[0])
     const {request,selected}=JSON.parse(prompt.split('用户需求 ')[1])
     const isCodex=process.argv.includes('exec')
     if(request==='取消')setTimeout(()=>{},60000)
     else if(request==='无效方案')console.log('invalid')
     else{
-      const plan=isCodex?{
+      if(request==='继续改草稿'&&(design.controls[0].text!=='问好'||!code.includes('问候事件')))process.exit(1)
+      const plan=request==='继续改草稿'?
+        {version:1,base,title:'再调整配色',changes:[
+        {op:'set',name:'按钮1',props:{variant:'secondary'}},
+        {op:'add',name:'隐藏标签',type:'label',props:{hidden:true,x:24,y:24}}]}
+        :isCodex?{
         version:1,base,title:'新建问候事件',
         changes:[{op:'set',name:selected[0],props:{text:'问好'},events:{click:'问候事件'}}],
         append:"export async function 问候事件(事件) {\n  await 弹窗('祖国 你好')\n}"
@@ -169,6 +174,9 @@ try {
   const one = await read()
   if (!mac) await page.keyboard.press(mod + '+k')
   else await tool.click()
+  await tool.click()
+  await node('按钮1').click({button: 'right'})
+  await page.locator('.context-menu button', {hasText: '用 AI 调整选区'}).click()
   await page.locator('[data-recipe=greet]').click()
   await button('事件代码').click()
   await review.getByText(/祖国 你好/).waitFor()
@@ -186,6 +194,13 @@ try {
   await review.getByText(/祖国 你好/).waitFor()
   await button('返回').click()
   await button('继续审阅').click()
+  await button('继续调整').click()
+  await generate('继续改草稿')
+  await review.waitFor()
+  assert.equal(await review.locator('[data-name="隐藏标签"]').count(), 0)
+  await review.locator('summary', {hasText: '隐藏标签'}).click()
+  await review.locator('.review-outline').waitFor()
+  await review.locator('[data-name="隐藏标签"]').waitFor()
   await adopt()
   assert.equal(await node('按钮1').innerText(), '问好')
   assert.deepEqual(await read(), one)
@@ -199,7 +214,9 @@ try {
   await save()
   assert.ok((await read()).code.startsWith(initial.code))
   assert.equal((await read()).design.controls[0].events.click, '问候事件')
-  console.log('通过  选区、离线示例、模拟 Codex 进程、审阅前后版本、联合撤销和保存')
+  assert.equal((await read()).design.controls[0].variant, 'secondary')
+  assert.equal((await read()).design.controls[1].hidden, true)
+  console.log('通过  选区、离线示例、模拟 Codex 进程、迭代草稿、隐藏图层定位、审阅前后版本、联合撤销和保存')
   await tool.click()
   await provider.selectOption('claude')
   await generate('取消')

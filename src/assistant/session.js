@@ -16,6 +16,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     warning: '',
     error: '',
     busy: '',
+    revising: false,
     proposal: null
   })
   let session = 0
@@ -28,6 +29,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     ai.open = false
     ai.busy = ''
     ai.proposal = null
+    ai.revising = false
     ai.skills = false
     ai.warning = ''
     ai.error = ''
@@ -39,10 +41,10 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     }
   }
 
-  async function refresh() {
+  async function refresh(clear = true) {
     if (s.busy) return
     const run = ++updating
-    ai.error = ''
+    if (clear) ai.error = ''
     try {
       const info = await bridge.assistant()
       if (run !== updating) return
@@ -59,11 +61,17 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
   function toggle(force = !ai.open) {
     if (s.mode === 'preview' && force) s.setMode('design')
     ai.open = force
-    if (ai.open) {
-      refresh()
-    }
+    if (ai.open) refresh(false)
   }
 
+  async function forSelection() {
+    ai.view = 'compose'
+    ai.includeSelection = true
+    ai.revising = false
+    toggle(true)
+    await nextTick()
+    document.querySelector('.assistant-input textarea')?.focus()
+  }
   function cancel() {
     ticket++
     ai.busy = ''
@@ -99,16 +107,19 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     const run = ++ticket
     ai.error = ''
     ai.busy = kind === 'generate' ? '生成方案' : '检查方案'
+    const draft = kind === 'generate' && ai.revising ? ai.proposal : null
     const before = current()
+    const source = draft?.after ?? before
     const provider = ai.provider
     const request = ai.request.trim()
     try {
       let raw
       switch (kind) {
         case 'generate':
+          if (draft && stale(draft)) throw new Error('当前项目有新的编辑，请退出调整后按最新内容生成。')
           localStorage.setItem('agent', provider)
           raw = await bridge.generate(provider, {
-            snapshot: snapshot(),
+            snapshot: {json: JSON.stringify(source.design), code: source.code},
             ids: selected().map(n => n.id),
             request
           })
@@ -123,10 +134,14 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
           raw = await samplePlan(before, kind, s.active.id)
       }
       if (run !== ticket) return
-      const next = await prepareChange(before, raw)
+      const next = await prepareChange(source, raw)
       if (run !== ticket) return
       const title = parsePlan(raw).title || '项目修改方案'
-      ai.proposal = markRaw(reviewRecord(title, before, next, {kind, provider, request}))
+      const record = reviewRecord(title, before, next, {kind, provider, request})
+      if (!record.rows.length && !record.reordered && before.code === next.code)
+        throw new Error('调整结果与原项目相同。')
+      ai.proposal = markRaw(record)
+      ai.revising = false
       if (kind === 'read') s.hasProposal = false
       if (ai.open && !s.modal && !s.busy && !s.transforming) show(ai.proposal)
       else s.message('方案已就绪，打开 AI 协作查看')
@@ -140,8 +155,21 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     }
   }
 
+  function refine() {
+    if (!ai.proposal || stale(ai.proposal) || ai.busy) return
+    ai.revising = true
+    ai.view = 'compose'
+    ai.request = ''
+    ai.error = ''
+    dismiss(false)
+    if (!ai.open) toggle(true)
+  }
+
   function dismiss(discard) {
-    if (discard && s.modal?.item === ai.proposal) ai.proposal = null
+    if (discard && s.modal?.item === ai.proposal) {
+      ai.proposal = null
+      ai.revising = false
+    }
     s.finishModal(false)
   }
 
@@ -168,6 +196,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     } else if (s.external) throw new Error('磁盘上有新版本。请先核对外部改动。')
     adopt(item)
     ai.proposal = null
+    ai.revising = false
     ai.error = ''
     if (!item.disk) {
       ai.request = ''
@@ -257,7 +286,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
       request +
       '\n' +
       scope +
-      '请检查当前项目，用 node designer.cjs preview 验证，再用 node designer.cjs propose 生成审阅方案。保留手写代码，暂不写回原文件。'
+      '请检查当前项目，用 node designer.cjs preview 验证并用 node designer.cjs render 查看布局，再用 node designer.cjs propose 生成审阅方案。保留手写代码，暂不写回原文件。'
     try {
       await bridge.copyTask(text)
       ai.error = ''
@@ -271,8 +300,10 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
   return Object.assign(ai, {
     refresh,
     toggle,
+    forSelection,
     reset,
     cancel,
+    refine,
     prepare,
     show,
     accept,

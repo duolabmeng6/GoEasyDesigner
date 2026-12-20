@@ -37,6 +37,7 @@ const assistantFiles = [
 const projectFiles = [
   ...appFiles,
   'package.cjs',
+  '.gitignore',
   ...assistantFiles,
   'package.json',
   'pnpm-lock.yaml',

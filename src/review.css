@@ -234,6 +234,14 @@ dialog.review {
   box-shadow: var(--float-shadow);
   overflow: hidden;
 }
+.review-outline {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid var(--blue-solid);
+  outline-offset: 3px;
+  border-radius: 5px;
+  background: var(--blue-bg);
+}
 .review-warning {
   background: color-mix(in srgb, #ffa000 11%, var(--panel));
   padding: 11px 20px;

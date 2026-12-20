@@ -31,8 +31,11 @@
       </div>
       <section v-if="ai.proposal" class="assistant-ready">
         <CircleCheck :size="17" />
-        <span>{{ ai.proposal.title }}</span>
-        <button class="ai-link" @click="ai.show(ai.proposal)">继续审阅</button>
+        <span>{{ ai.revising ? '正在调整 · ' : '' }}{{ ai.proposal.title }}</span>
+        <button v-if="ai.revising" class="ai-link" :disabled="blocked" @click="ai.revising = false">
+          退出调整
+        </button>
+        <button class="ai-link" :disabled="blocked" @click="ai.show(ai.proposal)">继续审阅</button>
       </section>
       <section class="assistant-form">
         <div class="assistant-provider">
@@ -99,7 +102,7 @@
             请安装并登录 {{ provider }} 命令行工具，然后点上方刷新。也可以先试本地示例。
           </p>
           <p v-else>
-            发送会把需求、当前设计和 event.js 交给{{
+            发送会把需求、{{ ai.revising ? '草稿设计和草稿' : '当前设计和' }} event.js 交给{{
               ai.provider === 'codex' ? ' Codex 默认服务（忽略个人配置）' : ' Claude Code 配置的服务'
             }}。请移除敏感信息。
           </p>
@@ -156,7 +159,8 @@
         <CircleAlert :size="15" />
         <span>{{ ai.error || ai.warning }}</span>
       </div>
-      <section v-if="compose" class="assistant-recipes">
+      <p v-if="ai.revising">本次基于上次的方案继续修改。新的审阅页会列出相对原项目的全部改动。</p>
+      <section v-else-if="compose" class="assistant-recipes">
         <h3>
           本地示例
           <span>离线可用</span>
@@ -190,7 +194,7 @@
           后，设计器会提示你审阅。工具若直接修改了源文件，请用「对比改动」检查。
         </p>
       </section>
-      <div class="assistant-import">
+      <div v-if="!ai.revising" class="assistant-import">
         <button v-if="s.dir" class="ai-link" :disabled="blocked" @click="ai.prepare('read')">
           <FileJson :size="14" />
           读取项目方案
@@ -200,7 +204,7 @@
           粘贴方案
         </button>
       </div>
-      <section v-if="paste" class="assistant-paste">
+      <section v-if="paste && !ai.revising" class="assistant-paste">
         <textarea
           v-model="pasted"
           aria-label="方案 JSON"
@@ -217,7 +221,7 @@
 </template>
 
 <script setup>
-import {computed, inject, ref, onMounted} from 'vue'
+import {computed, inject, ref, onMounted, watch} from 'vue'
 import {
   AppWindow,
   ArrowUpRight,
@@ -265,7 +269,11 @@ const selection = computed(() =>
     : ''
 )
 const placeholder = computed(() =>
-  selection.value ? '想怎样修改选中的控件和事件？' : '描述想做的界面、交互和事件…'
+  ai.revising
+    ? '想在这份草稿上继续改什么？'
+    : selection.value
+      ? '想怎样修改选中的控件和事件？'
+      : '描述想做的界面、交互和事件…'
 )
 const input = ref()
 const paste = ref(false)
@@ -290,6 +298,7 @@ function changeProvider() {
   ai.error = ''
 }
 function choose(id) {
+  if (id === 'skills') ai.revising = false
   ai.view = id
   ai.error = ''
 }
@@ -317,5 +326,12 @@ function submit() {
   if (compose.value) ai.prepare('generate')
   else ai.handoff()
 }
+watch(
+  () => ai.revising,
+  enabled => {
+    if (enabled) input.value.focus()
+  },
+  {flush: 'post'}
+)
 onMounted(() => input.value.focus({preventScroll: true}))
 </script>
