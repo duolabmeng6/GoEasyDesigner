@@ -4,7 +4,8 @@ on:
   push:
     branches: [ElectronDesigner]
     paths-ignore:
-      - '**/*.md'
+      - 'README*.md'
+      - 'CONTRIBUTING.md'
       - 'docs/**'
   pull_request:
     branches: [ElectronDesigner]
@@ -34,8 +35,10 @@ jobs:
     env:
       COMPARE: ${{ inputs.benchmark || (github.event_name == 'push' && contains(github.event.head_commit.message, '[bench]')) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.1'
           package-manager-cache: false
@@ -76,7 +79,7 @@ jobs:
       - name: Archive verified applications
         run: pnpm run archive
       - name: Upload verified portable applications
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ElectronDesigner-${{ runner.os }}-${{ runner.arch }}
           compression-level: 0
@@ -84,7 +87,7 @@ jobs:
           path: release/archives/
       - name: Check out the reference build for optional benchmarks
         if: env.COMPARE == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ff896e04b9f7fc4098d888db1f5d6a51805e53bd
           path: out/reference
@@ -104,14 +107,14 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run bench:compare --baseline out/reference --rounds 5
       - name: Upload raw samples and performance comparison
         if: env.COMPARE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Performance-${{ runner.os }}-${{ runner.arch }}
           if-no-files-found: error
           path: release/performance/
       - name: Upload verification screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Desktop-screenshots-${{ runner.os }}-${{ runner.arch }}
           if-no-files-found: ignore

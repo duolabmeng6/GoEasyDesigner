@@ -150,6 +150,23 @@ async function standalone(t) {
   return {item, dir, run, fail}
 }
 
+test('仓库和应用都提供两种技能入口，成对的操作说明和文件参数保持一致', async () => {
+  for (const directory of ['.', 'window']) {
+    const [codex, claude] = await Promise.all(
+      ['.agents', '.claude'].map(client =>
+        readFile(
+          join(import.meta.dirname, '..', directory, client, 'skills/electron-designer/SKILL.md'),
+          'utf8'
+        )
+      )
+    )
+    assert.equal(codex, claude)
+    assert.match(codex, /^---\nname: electron-designer\ndescription: .+\n---\n/u)
+    for (const command of ['preview', 'render', 'propose', 'apply'])
+      assert.ok(codex.includes('node designer.cjs ' + command + ' plan.json'))
+  }
+})
+
 test('两个项目级技能和示例从独立目录运行，提案可预览，直接应用有备份，旧提案不能覆盖新项目', async t => {
   const {dir, run, fail, item} = await standalone(t)
   const files = projectFiles.filter(s => s.endsWith('/SKILL.md'))
