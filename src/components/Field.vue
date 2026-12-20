@@ -37,7 +37,7 @@
       :max="max"
       :aria-label="label"
       @change="number"
-      @keydown.enter="$event.target.blur()"
+      @keydown.enter="finish"
     />
     <input
       v-else
@@ -46,7 +46,7 @@
       :aria-label="label"
       @input="immediate && s.change(prop, $event.target.value)"
       @change="text"
-      @keydown.enter="$event.target.blur()"
+      @keydown.enter="finish"
     />
   </label>
 </template>
@@ -56,6 +56,7 @@ import {computed, inject, nextTick, ref} from 'vue'
 import {Pencil} from '@lucide/vue'
 import {LONG_LIST} from '../core/editing.js'
 import {studioKey} from '../core/studio.js'
+import {isComposing} from '../../window/src/keyboard.js'
 
 const {prop, label, options, area, placeholder, min, max} = defineProps([
   'prop',
@@ -84,6 +85,11 @@ const rendered = computed(() => {
 function choose(event) {
   const target = options[event.target.selectedIndex]
   if (target && !s.change(prop, target[0])) event.target.value = item.value[prop]
+}
+function finish(event) {
+  if (isComposing(event)) return
+  event.preventDefault()
+  event.target.blur()
 }
 function number(event) {
   let value = event.target.valueAsNumber

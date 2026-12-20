@@ -8,26 +8,30 @@
           v-model="query"
           aria-label="搜索事件"
           placeholder="搜索控件、事件或函数"
-          @keydown.esc="query = ''"
+          @keydown.esc="!isComposing($event) && (query = '')"
           @keydown.enter="openResult"
         />
         <button v-if="query" aria-label="清空事件搜索" @click="query = ''"><CircleX :size="14" /></button>
       </div>
       <RowList v-slot="{rows}" :rows="navigation" :reset="query">
         <p v-if="!navigation.length" class="side-empty">没有匹配的事件</p>
-        <template v-for="{node, event} in rows" :key="(event || '') + ':' + node.id">
+        <template v-for="{node, event, linked} in rows" :key="(event || '') + ':' + node.id">
           <button
             v-if="!event"
             class="nav-node"
-            :class="{chosen: s.active.id === node.id}"
-            :title="node.name + ' · ' + eventLabels[controls[node.type].events[0]]"
-            @click="s.editEvent(node)"
+            :class="{chosen: currentNode === node.id}"
+            :title="
+              linked
+                ? '定位 ' + node.events[linked]
+                : '添加 ' + node.name + eventLabels[controls[node.type].events[0]]
+            "
+            @click="linked ? goToHandler(node, linked) : s.editEvent(node)"
           >
             <component :is="typeIcons[node.type]" :size="16" />
             <span>{{ node.name }}</span>
-            <Plus v-if="!Object.keys(node.events).length" :size="13" />
+            <Plus v-if="!linked" :size="13" />
           </button>
-          <button v-else :title="node.events[event]" class="nav-event" @click="s.editEvent(node, event)">
+          <button v-else :title="node.events[event]" class="nav-event" @click="goToHandler(node, event)">
             <Zap :size="13" />
             {{ eventLabels[event] }}
             <span v-if="query" class="nav-handler">{{ node.events[event] }}</span>
@@ -145,6 +149,8 @@ import {tags} from '@lezer/highlight'
 import {controls, eventLabels} from '../../window/src/model.js'
 import {apiHelp, initials, parseCode, searchKeys, suggestions} from '../core/events.js'
 import {studioKey} from '../core/studio.js'
+import {isComposing} from '../../window/src/keyboard.js'
+import {handlerIndex} from '../core/handlers.js'
 import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
 
@@ -186,21 +192,41 @@ const navigation = computed(() => {
         : events.filter(
             ({event, handler, label}) => event.toLowerCase().includes(term) || has(label) || has(handler)
           )
-      if (include || matches.length) result.push({node})
+      if (include || matches.length) result.push({node, linked: matches[0]?.event})
       for (const {event} of matches) result.push({node, event})
     }
     return result
   }
   for (const node of nodes.value) {
-    result.push({node})
-    for (const event of Object.keys(node.events)) result.push({node, event})
+    const events = Object.keys(node.events)
+    result.push({node, linked: events[0]})
+    for (const event of events) result.push({node, event})
   }
   return result
 })
-function openResult(e) {
-  if (e.isComposing) return
-  const [first, second] = navigation.value
-  if (first) s.editEvent(first.node, second?.event)
+const currentNode = ref(s.active.id)
+// Locating an existing binding must not create a handler or change the
+// initial page of a tab container in the user's design.
+function goToHandler(node, event) {
+  try {
+    const name = node.events[event]
+    const handler = handlerIndex(s.code).get(name)
+    if (!handler?.exported)
+      return s.message('找不到已导出的事件函数 ' + name + '，请在属性面板检查绑定。', true)
+    currentNode.value = node.id
+    s.codeFocus = {offset: handler.offset}
+  } catch (error) {
+    s.message(error.message, true)
+  }
+}
+function openResult(event) {
+  if (isComposing(event)) return
+  // Default Enter would insert a newline into the newly focused editor.
+  event.preventDefault()
+  if (!query.value.trim()) return
+  const match = navigation.value.find(row => row.event)
+  if (match) goToHandler(match.node, match.event)
+  else if (navigation.value.length) s.message('尚未绑定事件，可点击控件名添加。')
 }
 let editor
 let editorText = s.code
@@ -347,6 +373,12 @@ watch(
       const from = next.startsWith(current) ? doc.length : 0
       editor.dispatch({changes: {from, to: doc.length, insert: next.slice(from)}})
     }
+  }
+)
+watch(
+  () => s.active.id,
+  id => {
+    currentNode.value = id
   }
 )
 watch(() => [s.codeFocus, s.mode], locate)

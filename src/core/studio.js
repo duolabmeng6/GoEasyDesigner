@@ -10,6 +10,7 @@ import {
   isIdentifier,
   clamp
 } from '../../window/src/model.js'
+import {isComposing} from '../../window/src/keyboard.js'
 import {ensureHandler, missingHandlers} from './events.js'
 import {renameReferences} from './references.js'
 import {createAssistant} from '../assistant/session.js'
@@ -528,7 +529,7 @@ export function createStudio(bridge) {
     return actions[key]?.()
   }
   function keyboard(event) {
-    if (!s.ready || s.modal || event.isComposing || event.defaultPrevented || s.busy) return
+    if (!s.ready || s.modal || isComposing(event) || event.defaultPrevented || s.busy) return
     const mod = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     const typing = event.target.closest('input, textarea, select, [contenteditable], .cm-editor')

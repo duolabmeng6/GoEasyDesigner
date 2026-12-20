@@ -261,6 +261,7 @@ import {
   X
 } from '@lucide/vue'
 import {studioKey} from '../core/studio.js'
+import {isComposing} from '../../window/src/keyboard.js'
 import {matchesNightExample} from '../assistant/recipes.js'
 import {ROOT} from '../../window/src/model.js'
 
@@ -335,7 +336,7 @@ function choose(id) {
   ai.error = ''
 }
 function escape(event) {
-  if (!event.isComposing) ai.toggle(false)
+  if (!isComposing(event)) ai.toggle(false)
 }
 function clearRequest() {
   ai.request = ''
@@ -352,7 +353,7 @@ function example() {
   input.value.focus()
 }
 function key(event) {
-  if (!event.isComposing && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+  if (!isComposing(event) && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault()
     submit()
   }

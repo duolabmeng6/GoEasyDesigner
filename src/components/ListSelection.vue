@@ -1,5 +1,5 @@
 <template>
-  <div class="field stack list-selection" data-prop="value" @keydown.esc.prevent="close">
+  <div class="field stack list-selection" data-prop="value" @keydown.esc="dismiss">
     <span>{{ label }}</span>
     <button ref="toggle" class="list-toggle" :aria-expanded="open" @click="open ? close() : expand()">
       <span>{{ caption(s.active.value) }}</span>
@@ -33,6 +33,7 @@
 import {computed, inject, nextTick, ref} from 'vue'
 import {ChevronsUpDown} from '@lucide/vue'
 import {studioKey} from '../core/studio.js'
+import {isComposing} from '../../window/src/keyboard.js'
 import RowList from './RowList.vue'
 
 const {label, items, allowNone} = defineProps(['label', 'items', 'allowNone'])
@@ -83,8 +84,13 @@ function close() {
 function choose(index) {
   if (s.change('value', index)) close()
 }
+function dismiss(event) {
+  if (isComposing(event)) return
+  event.preventDefault()
+  close()
+}
 function chooseFirst(event) {
-  if (event.isComposing) return
+  if (isComposing(event)) return
   event.preventDefault()
   if (matches.value.length) choose(matches.value[0])
 }

@@ -13,7 +13,7 @@
         v-model="search"
         :placeholder="s.sidebar === 'library' ? '搜索控件' : '搜索图层'"
         aria-label="搜索"
-        @keydown.esc="search = ''"
+        @keydown.esc="!isComposing($event) && (search = '')"
         @keydown.enter="chooseFirst"
       />
       <button v-if="search" aria-label="清空搜索" @click="search = ''"><CircleX :size="14" /></button>
@@ -160,6 +160,7 @@ import {
 } from '@lucide/vue'
 import {controls, groups, isParent, ROOT} from '../../window/src/model.js'
 import {studioKey} from '../core/studio.js'
+import {isComposing} from '../../window/src/keyboard.js'
 import {searchKeys} from '../core/events.js'
 import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
@@ -215,7 +216,8 @@ const layers = computed(() => {
   return hierarchy.value.filter(({node}, index) => match(keys[index], node.type))
 })
 function chooseFirst(event) {
-  if (event.isComposing || !query.value) return
+  if (isComposing(event) || !query.value) return
+  event.preventDefault()
   if (s.sidebar === 'library') {
     const type = matches.value[0]?.types[0]
     if (type) insert(type)

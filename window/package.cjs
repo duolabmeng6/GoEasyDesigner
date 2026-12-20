@@ -46,6 +46,7 @@ const projectFiles = [
   'icon.icns',
   'src/KitSurface.vue',
   'src/KitNode.vue',
+  'src/keyboard.js',
   'src/DataRows.vue',
   'src/TableRow.vue',
   'src/rows.js',

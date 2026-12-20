@@ -38,7 +38,7 @@
         :disabled="disabled"
         @input="fieldInput"
         @change="send('change', item.text)"
-        @keydown.enter="send('submit', item.text)"
+        @keydown.enter="!isComposing($event) && send('submit', item.text)"
         @focus="send('focus')"
         @blur="send('blur')"
       />
@@ -205,6 +205,7 @@ import {
   Trash2
 } from '@lucide/vue'
 import Landscape from './Landscape.vue'
+import {isComposing} from './keyboard.js'
 import DataRows from './DataRows.vue'
 import {isParent, visibleOnPage} from './model.js'
 
