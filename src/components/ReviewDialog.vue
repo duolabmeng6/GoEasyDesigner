@@ -126,23 +126,7 @@
         </div>
       </div>
     </section>
-    <div v-if="conflict" class="review-warning" role="alert">
-      <CircleAlert :size="15" />
-      <span>
-        {{
-          item.replace ? '合并后项目无效，请选择保留的完整版本。' : '以下冲突需要选择来源，其余改动自动合并。'
-        }}
-        {{ item.conflicts.map(localize).join('、') }}
-      </span>
-      <div class="segmented" aria-label="冲突处理">
-        <button :aria-pressed="item.resolution === 'local'" :disabled="!!s.busy" @click="resolve('local')">
-          保留本地
-        </button>
-        <button :aria-pressed="item.resolution === 'disk'" :disabled="!!s.busy" @click="resolve('disk')">
-          使用磁盘
-        </button>
-      </div>
-    </div>
+    <ReviewConflicts v-if="conflict" :item="item" :busy="!!s.busy" :localize="localize" @resolve="resolve" />
     <footer>
       <button v-if="!external" class="ai-link danger" :disabled="!!s.busy" @click="ai.dismiss(true)">
         丢弃方案
@@ -178,7 +162,8 @@ import {ROOT, indexDesign, absolutePosition, eventLabels} from '../../window/src
 import KitSurface from '../../window/src/KitSurface.vue'
 import '../review.css'
 import {layoutWarnings} from '../assistant/changes.js'
-import {changedLines, externalReview} from '../assistant/merge.js'
+import {changedLines, externalReview, reviewRecord} from '../assistant/merge.js'
+import ReviewConflicts from './ReviewConflicts.vue'
 
 const s = inject(studioKey)
 const ai = s.ai
@@ -297,9 +282,22 @@ function chooseVersion(after) {
   useAfter.value = after
   full.value = code.value
 }
-function resolve(side) {
+function resolve(decisions, key) {
   const {base, before, disk, raw} = item
-  Object.assign(item, externalReview(base, before, disk, raw, side))
+  if (item.replace) {
+    const side = decisions.get('project')
+    // A full-version choice must never silently retry a different partial merge.
+    Object.assign(
+      item,
+      reviewRecord(item.title, before, side === 'disk' ? disk : before, {
+        resolution: side,
+        choices: [{...item.choices[0], selected: side}]
+      })
+    )
+  } else {
+    Object.assign(item, externalReview(base, before, disk, raw, decisions))
+    if (key) code.value = key.startsWith('code:') || key === 'file'
+  }
   useAfter.value = true
   full.value = false
 }

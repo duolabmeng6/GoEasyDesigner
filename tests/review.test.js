@@ -108,6 +108,62 @@ test('事件改动分段显示，合并保留 CRLF 和末行。冲突或大文�
   assert.equal(changedLines(large, large + 'c')[0].text.length, large.length)
 })
 
+test('按控件属性和事件冲突段分别选择，不丢弃冲突之外的任何一端', () => {
+  const code = [1, 2, 3, 4, 5, 6, 7].map(n => '// 行' + n).join('\r\n')
+  const base = {design: newWindow(), code}
+  const item = addControl(base.design, 'button')
+  const local = copy(base),
+    disk = copy(base)
+  Object.assign(local.design.controls[0], {text: '手动', x: 10})
+  Object.assign(disk.design.controls[0], {text: '脚本', x: 20})
+  local.code = code.replace(/行[137]/g, part => part + '本地')
+  disk.code = code.replace(/行[357]/g, part => part + '外部')
+  const review = decisions => externalReview(base, local, disk, [], decisions)
+  const original = review()
+  assert.equal(original.resolution, '')
+  assert.equal(original.choices.length, 4)
+  assert.deepEqual(
+    original.choices.filter(c => c.key.startsWith('code:')).map(c => c.label),
+    ['event.js · 原第 3 行起', 'event.js · 原第 7 行起']
+  )
+  const decisions = new Map()
+  for (const choice of original.choices) {
+    assert.equal(review(decisions).resolution, '')
+    const keep = choice.label.endsWith('text') || choice.label.includes('第 3 行')
+    decisions.set(choice.key, keep ? 'local' : 'disk')
+  }
+  const result = review(decisions)
+  assert.equal(result.resolution, 'mixed')
+  assert.deepEqual(result.after.design.controls[0], {...item, text: '手动', x: 20})
+  assert.equal(
+    result.after.code,
+    '// 行1本地\r\n// 行2\r\n// 行3本地\r\n// 行4\r\n// 行5外部\r\n// 行6\r\n// 行7外部'
+  )
+})
+
+test('长替换跨越多处编辑时整段选择，保留公共相同行和段外追加', () => {
+  const base = '一\n二\n三\n四\n五\n六\n七\n'
+  const local = '一\n大段\n六\n七\n仅本地'
+  const disk = '仅外部\n一\n二甲\n三\n四乙\n五\n六\n七\n'
+  let calls = 0
+  const merged = mergeCode(base, local, disk, (a, b) => {
+    assert.equal(a, '大段\n')
+    assert.equal(b, '二甲\n三\n四乙\n五\n')
+    calls++
+    return b
+  })
+  assert.equal(calls, 1)
+  assert.equal(merged, disk + '仅本地')
+  const common = '一\n共同\n三\n四\n五\n六\n七\n'
+  assert.equal(mergeCode(base, '前\n' + common, common + '后'), '前\n' + common + '后')
+  const conflict = (a, b) => {
+    assert.equal(a, '插入\n二\n')
+    assert.equal(b, '')
+    return a
+  }
+  assert.equal(mergeCode('一\n二\n', '一\n插入\n二\n', '一\n', conflict), '一\n插入\n二\n')
+})
+
 test('方案可以只改代码，撤销和重做都携带原版本且后续编辑不会合并到方案里', () => {
   const doc = newWindow()
   const history = snapshotHistory(doc)

@@ -398,6 +398,60 @@ try {
   assert.equal(merged.design.controls[0].y, 40)
   assert.match(merged.code, /复核时又修改了文件/)
   console.log('通过  外部编辑合并、冲突选择、审阅时磁盘再变化与草稿保护')
+  // One conflicting property and three conflicting code blocks across two
+  // pages. Preserve both parties' independent comments around those blocks.
+  const annotated = (suffix, rows) =>
+    Array.from({length: 9}, (_, i) => '// 注释' + (i + 1) + (rows.includes(i + 1) ? suffix : '')).join('\n') +
+    '\n' +
+    merged.code
+  const editScript = async source => {
+    await code.click()
+    await page.locator('.cm-content').click()
+    await page.keyboard.press(mod + '+a')
+    await page.keyboard.insertText(source)
+    await design.click()
+  }
+  await editScript(annotated('', []))
+  await save()
+  await editScript(annotated('本地', [1, 3, 5, 7]))
+  await node('按钮1').click()
+  await input('x').fill('48')
+  await input('x').press('Enter')
+  const source = await read()
+  source.design.controls[0].x = 88
+  await writeFile(file('design.json'), JSON.stringify(source.design))
+  await writeFile(file('event.js'), annotated('外部', [3, 5, 7, 9]))
+  await button('对比改动').click()
+  const conflictRow = label => review.getByRole('group', {name: label, exact: true})
+  const choose = async (label, side) =>
+    conflictRow(label).getByRole('button', {name: side, exact: true}).click()
+  await choose('按钮1 · 左边', '保留本地')
+  await choose('event.js · 原第 3 行起', '使用磁盘')
+  await choose('event.js · 原第 5 行起', '保留本地')
+  assert.equal(await accept.isDisabled(), true)
+  await screenshot(page, 'review-parts')
+  await button('下一页冲突').click()
+  await choose('event.js · 原第 7 行起', '使用磁盘')
+  assert.equal(await accept.isEnabled(), true)
+  await button('上一页冲突').click()
+  await adopt()
+  assert.equal(await node('按钮1').evaluate(e => e.offsetLeft), 48)
+  await save()
+  const combined = await read()
+  assert.equal(
+    combined.code,
+    annotated('外部', [3, 7, 9]).replace('注释1', '注释1本地').replace('注释5', '注释5本地')
+  )
+  const invalid = structuredClone(combined.design)
+  invalid.controls[0].events.click = '不存在的事件'
+  await writeFile(file('design.json'), JSON.stringify(invalid))
+  await button('对比改动').click()
+  await review.getByText(/无法合并/).waitFor()
+  await button('保留本地').click()
+  await adopt()
+  await save()
+  assert.deepEqual(await read(), combined)
+  console.log('通过  按控件与事件段分别选择、保留双方独立编辑、无效合并后保留完整项目')
   await page.getByTestId('build').click()
   await page.getByTestId('show-package').waitFor({timeout: 90000})
   const [folder] = await readdir(file('out'))

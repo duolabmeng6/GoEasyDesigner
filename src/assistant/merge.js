@@ -39,39 +39,70 @@ function edits(base, text) {
   if (!diff) return
   const result = []
   let offset = 0
+  let line = 1
   let current
   for (const part of diff) {
     if (!part.added && !part.removed) current = null
     else {
       if (!current) {
-        current = {from: offset, to: offset, text: ''}
+        current = {from: offset, to: offset, line, text: ''}
         result.push(current)
       }
       if (part.removed) current.to += part.value.length
       else current.text += part.value
     }
-    if (!part.added) offset += part.value.length
+    if (!part.added) {
+      offset += part.value.length
+      line += part.count
+    }
   }
   return result
 }
 
-// Line changes use offsets in the common ancestor. Two different insertions
-// at one location and overlapping replacements require a human decision.
-export function mergeCode(base, local, disk) {
+function applyRange(base, start, end, edits) {
+  const parts = []
+  for (const change of edits) {
+    parts.push(base.slice(start, change.from), change.text)
+    start = change.to
+  }
+  return parts.join('') + base.slice(start, end)
+}
+
+// Group edits in the ancestor's coordinates. An insertion at the start of a
+// replacement competes with it, one just past its end is independent. A long
+// replacement may span several edits on the other side of the merge.
+export function mergeCode(base, local, disk, resolve) {
   if (local === base) return disk
   if (local === disk || disk === base) return local
   const left = edits(base, local),
     right = edits(base, disk)
-  if (!left || !right) return
-  let offset = 0,
-    previous
+  if (!left || !right) return resolve?.(local, disk, 'file', 'event.js · 整个文件')
+  const pending = [
+    ...left.map(edit => ({...edit, side: 'local'})),
+    ...right.map(edit => ({...edit, side: 'disk'}))
+  ].sort((a, b) => a.from - b.from)
+  let offset = 0
   const parts = []
-  for (const change of [...left, ...right].sort((a, b) => a.from - b.from)) {
-    if (previous && equal(previous, change)) continue
-    if (change.from < offset || change.from === previous?.from) return
-    parts.push(base.slice(offset, change.from), change.text)
-    previous = change
-    offset = change.to
+  for (let i = 0; i < pending.length;) {
+    const {from, line} = pending[i]
+    let end = from
+    const group = {local: [], disk: []}
+    while (i < pending.length && (pending[i].from === from || pending[i].from < end)) {
+      const change = pending[i++]
+      end = Math.max(end, change.to)
+      group[change.side].push(change)
+    }
+    let text
+    if (!group.local.length || !group.disk.length) {
+      text = applyRange(base, from, end, group.local.length ? group.local : group.disk)
+    } else {
+      const a = applyRange(base, from, end, group.local)
+      const b = applyRange(base, from, end, group.disk)
+      text = a === b ? a : resolve?.(a, b, 'code:' + from + '-' + end, 'event.js · 原第 ' + line + ' 行起')
+      if (text === undefined) return
+    }
+    parts.push(base.slice(offset, from), text)
+    offset = end
   }
   return parts.join('') + base.slice(offset)
 }
@@ -96,27 +127,35 @@ function mergeOrder(base, local, disk, resolved, choose) {
 
 export function mergeProject(base, local, disk, resolution = '') {
   const conflicts = []
-  const keep = resolution === 'local'
-  function choose(a, b, c, label) {
+  const choices = []
+  function side(key) {
+    return typeof resolution === 'string' ? resolution : resolution.get(key) || ''
+  }
+  function decide(key, label, left, right, description = label) {
+    const selected = side(key)
+    conflicts.push(label)
+    choices.push({key, label: description, local: left, disk: right, selected})
+    return selected === 'local' ? left : right
+  }
+  function choose(a, b, c, label, key = 'order') {
     if (equal(a, b)) return c
     if (equal(a, c) || equal(b, c)) return b
-    conflicts.push(label)
-    return keep ? b : c
+    return decide(key, label, b, c)
   }
-  function fields(a, b, c, label) {
+  function fields(a, b, c, label, id) {
     const props = []
     for (const key of new Set([...Object.keys(a), ...Object.keys(b), ...Object.keys(c)])) {
       const name = label + ' · ' + key
       const value =
         key === 'events' && a[key] && b[key] && c[key]
-          ? fields(a[key], b[key], c[key], name)
-          : choose(a[key], b[key], c[key], name)
+          ? fields(a[key], b[key], c[key], name, id)
+          : choose(a[key], b[key], c[key], name, JSON.stringify([id, name]))
       if (value !== undefined) props.push([key, value])
     }
     return Object.fromEntries(props)
   }
   const [a, b, c] = [base.design, local.design, disk.design]
-  const win = fields(a.window, b.window, c.window, '主窗口')
+  const win = fields(a.window, b.window, c.window, '主窗口', a.window.id)
   const [previous, left, right] = [a, b, c].map(index)
   const resolved = new Map()
   for (const id of new Set([...previous.keys(), ...left.keys(), ...right.keys()])) {
@@ -124,20 +163,28 @@ export function mergeProject(base, local, disk, resolution = '') {
       own = left.get(id),
       other = right.get(id)
     const label = (own ?? other ?? old).name
-    const node = old && own && other ? fields(old, own, other, label) : choose(old, own, other, label)
+    const node =
+      old && own && other ? fields(old, own, other, label, id) : choose(old, own, other, label, 'node:' + id)
     if (node) resolved.set(id, node)
   }
   const ids = mergeOrder(previous, left, right, resolved, choose)
-  const code =
-    mergeCode(base.code, local.code, disk.code) ?? choose(base.code, local.code, disk.code, 'event.js')
+  const code = mergeCode(base.code, local.code, disk.code, (left, right, key, label) =>
+    decide(key, 'event.js', left, right, label)
+  )
   const design = {...c, window: win, controls: ids.map(id => resolved.get(id))}
   try {
     checkProject({design, code})
   } catch (error) {
     conflicts.push(error.message)
-    return {conflicts, next: keep ? local : disk, replace: true}
+    const selected = side('project')
+    return {
+      conflicts,
+      choices: [{key: 'project', label: error.message, selected}],
+      next: selected === 'local' ? local : disk,
+      replace: true
+    }
   }
-  return {conflicts, next: {design: copy(design), code}, replace: false}
+  return {conflicts, choices, next: {design: copy(design), code}, replace: false}
 }
 
 export function reviewRecord(title, before, after, extra = {}) {
@@ -152,13 +199,16 @@ export function reviewRecord(title, before, after, extra = {}) {
 }
 
 export function externalReview(base, before, disk, raw, resolution = '') {
-  const {next, conflicts, replace} = mergeProject(base, before, disk, resolution)
+  const {next, conflicts, choices, replace} = mergeProject(base, before, disk, resolution)
+  const selected = new Set(choices.map(choice => choice.selected))
   return reviewRecord('外部改动', before, next, {
     base,
     disk,
     raw,
     conflicts,
-    resolution,
+    choices,
+    resolution:
+      selected.has('') || !choices.length ? '' : selected.size === 1 ? choices[0].selected : 'mixed',
     replace,
     kind: 'external'
   })

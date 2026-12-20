@@ -11,7 +11,7 @@ dialog.review {
 }
 .review-heading,
 .review-bar,
-.review-warning,
+.conflict-heading,
 .review-list h3,
 .review-list summary,
 .review-code-item {
@@ -243,27 +243,58 @@ dialog.review {
   background: var(--blue-bg);
 }
 .review-warning {
-  background: color-mix(in srgb, #ffa000 11%, var(--panel));
-  padding: 11px 20px;
-  gap: 9px;
-  max-height: 76px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  align-items: start;
+  background: color-mix(in srgb, #ffa000 9%, var(--panel));
+  padding: 9px 20px 11px;
+  font-size: 12px;
+  border-top: 1px solid var(--hairline);
 }
-.review-warning > span {
+.conflict-heading {
+  margin-bottom: 6px;
+  gap: 9px;
+}
+.conflict-heading > span:first-of-type {
   flex: 1;
-  align-self: center;
-  overflow: auto;
-  max-height: 52px;
+}
+.conflict-heading > svg {
+  color: #e47f00;
+}
+.conflict-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.2fr;
+  align-items: center;
+  gap: 8px;
+}
+.conflict-row + .conflict-row {
+  margin-top: 5px;
+}
+.conflict-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   user-select: text;
 }
-.review-warning .segmented {
-  align-self: center;
+.conflict-row button {
+  height: 30px;
+  padding: 0 10px;
+  min-width: 0;
+  justify-content: flex-start;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--split);
+  background: var(--panel-right);
+  white-space: nowrap;
+  font-size: 12px;
 }
-.review-warning svg {
-  color: #f28a00;
-  margin-top: 2px;
+.conflict-row button span {
+  margin-left: 6px;
+  color: var(--text-2);
+}
+.conflict-row button:hover {
+  background: var(--hover);
+}
+.conflict-row button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--blue-bg);
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
 .review footer {
   margin: 0;
