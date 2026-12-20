@@ -78,7 +78,8 @@ async function verifyPreview(app, project, file) {
   await app.evaluate(
     async ({BrowserWindow}, path) => {
       const win = new BrowserWindow({
-        show: false,
+        // Background windows may stop painting before Playwright captures the preview.
+        show: true,
         width: 760,
         height: 640,
         webPreferences: {
@@ -93,6 +94,7 @@ async function verifyPreview(app, project, file) {
     join(project, file)
   )
   const page = await next
+  await page.waitForFunction(() => document.visibilityState === 'visible')
   await page.locator('[data-name="计数按钮"] button').click()
   assert.equal(await page.locator('[data-name="计数结果"]').innerText(), '0 次')
   assert.equal(await page.evaluate(() => typeof window.studio), 'undefined')
