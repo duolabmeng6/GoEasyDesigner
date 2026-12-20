@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-0t64 libnss3 libasound2t64 xvfb xauth dbus-x11 fonts-noto-cjk
+          sudo apt-get install -y libgtk-3-0t64 libnss3 libasound2t64 xvfb xauth dbus-x11 fonts-noto-cjk unzip
       - name: Lint, test and build the renderer and template
         run: pnpm run check
       - name: Generate a standalone project and check its lockfile
@@ -67,18 +67,18 @@ jobs:
           node scripts/package.mjs
           node scripts/package.mjs --demo
           node scripts/package.mjs --ledger
-      - name: Exercise the packaged apps on the native desktop
+      - name: Archive the desktop applications
+        run: pnpm run archive
+      - name: Verify, extract and exercise the archives on the native desktop
         if: runner.os != 'Linux'
         env:
           ED_SCREENSHOTS: release/screenshots
-        run: pnpm run test:packaged
-      - name: Exercise the packaged apps on a virtual desktop
+        run: pnpm run test:archives
+      - name: Verify, extract and exercise the archives on a virtual desktop
         if: runner.os == 'Linux'
         env:
           ED_SCREENSHOTS: release/screenshots
-        run: xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run test:packaged
-      - name: Archive verified applications
-        run: pnpm run archive
+        run: xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run test:archives
       - name: Upload verified portable applications
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -32,6 +32,7 @@
     "format": "prettier --write desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
     "format:check": "prettier --check desktop src window examples scripts tests package.json eslint.config.js vite.config.js index.html",
     "test:packaged": "node scripts/test-packaged.mjs",
+    "test:archives": "node scripts/test-packaged.mjs --archives release/archives",
     "package:all": "pnpm run build && node scripts/package.mjs && node scripts/package.mjs --demo && node scripts/package.mjs --ledger",
     "archive": "node scripts/archive.mjs"
   },
