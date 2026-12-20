@@ -146,7 +146,13 @@ b {
   height: 100dvh;
   min-height: 0;
 }
-.studio > main {
+.work-area {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.work-area > main {
+  min-width: 0;
   position: relative;
   display: flex;
   flex: 1;

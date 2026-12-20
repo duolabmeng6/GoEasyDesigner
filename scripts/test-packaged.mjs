@@ -8,7 +8,7 @@ const env = {
   ED_DESIGNER: executable(folder('ElectronDesigner'), 'ElectronDesigner'),
   ED_DEMO: executable(folder('HelloWindow'), 'HelloWindow')
 }
-for (const entry of ['desktop', 'editor', 'controls', 'large', 'demo']) {
+for (const entry of ['desktop', 'editor', 'controls', 'large', 'assistant', 'demo']) {
   const child = spawnSync(process.execPath, [join('tests', entry + '.mjs')], {env, stdio: 'inherit'})
   if (child.error) throw child.error
   if (child.status !== 0) process.exit(child.status ?? 1)

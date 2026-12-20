@@ -126,15 +126,31 @@
               <span class="spacer"></span>
               <Check v-if="s.leftOpen" />
             </button>
-            <button @click="s.rightOpen = !s.rightOpen">
+            <button @click="toggleInspector">
               <PanelRight />
               检查器
               <span class="spacer"></span>
-              <Check v-if="s.rightOpen" />
+              <Check v-if="s.rightOpen && !s.ai.open" />
             </button>
           </template>
         </div>
       </div>
+      <button
+        class="assistant-trigger"
+        :aria-pressed="s.ai.open"
+        aria-label="AI 协作"
+        :title="'AI 协作  ' + mod + 'K'"
+        data-testid="assistant"
+        @click="s.command('assistant')"
+      >
+        <LoaderCircle v-if="s.ai.busy" class="spinner" :size="16" />
+        <Sparkles v-else :size="16" />
+        <span>
+          AI
+          <span class="assistant-label">协作</span>
+        </span>
+        <i v-if="s.hasProposal || s.ai.proposal" class="modified-dot"></i>
+      </button>
       <i class="divider"></i>
       <button
         class="action run"
@@ -173,6 +189,8 @@ import {
   FolderOpen,
   History,
   Moon,
+  LoaderCircle,
+  Sparkles,
   Package,
   PanelLeft,
   PanelRight,
@@ -202,6 +220,10 @@ const fileActions = [
 const menu = ref('')
 const files = ref()
 const appearance = ref()
+function toggleInspector() {
+  s.rightOpen = s.ai.open || !s.rightOpen
+  s.ai.toggle(false)
+}
 function close() {
   menu.value = ''
 }

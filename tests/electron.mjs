@@ -147,7 +147,21 @@ export async function checkStandalone(app, page, name) {
   assert.equal(await app.evaluate(({app}) => app.isPackaged), true)
   assert.equal(await page.evaluate(() => typeof window.studio), 'undefined')
   const appPath = await app.evaluate(({app}) => app.getAppPath())
-  for (const file of ['desktop', 'node_modules', 'examples', 'window', 'package.cjs']) {
+  for (const file of [
+    'desktop',
+    'node_modules',
+    'examples',
+    'window',
+    'package.cjs',
+    'tools',
+    '.agents',
+    '.claude',
+    'ASSISTANT.md',
+    'designer.cjs',
+    'files.cjs',
+    'render.cjs',
+    'designer.plan.json'
+  ]) {
     await assert.rejects(access(join(appPath, file)), {code: 'ENOENT'})
   }
   await checkPopup(app, page, name)

@@ -11,6 +11,8 @@ import {
   clamp
 } from '../../window/src/model.js'
 import {ensureHandler, missingHandlers} from './events.js'
+import {renameReferences} from './references.js'
+import {createAssistant} from '../assistant/session.js'
 import {addControl, setFrame, changeParent, reorder, collect, paste, snapshotHistory} from './editing.js'
 
 export const studioKey = Symbol('studio')
@@ -36,6 +38,7 @@ export function createStudio(bridge) {
     parent: '',
     buildResult: null,
     external: false,
+    hasProposal: false,
     mode: 'design',
     sidebar: 'library',
     inspector: 'properties',
@@ -122,8 +125,39 @@ export function createStudio(bridge) {
     history.commit(s.design, key, s.transforming ? undefined : single)
     historyState()
   }
+  function adopt(item) {
+    const {after, disk} = item
+    const before = s.code
+    const code = after.code
+    const focus = item.rows.find(row => row.kind === 'added') ?? item.rows.find(row => row.kind === 'updated')
+    setMode('design')
+    s.design = copy(after.design)
+    s.code = code
+    s.codeFocus = null
+    s.revision++
+    s.ids = [focus?.node.id ?? (get(s.ids.at(-1)) ? s.ids.at(-1) : ROOT)]
+    history.commit(s.design, undefined, undefined, before === code ? undefined : {before, after: code})
+    if (disk) {
+      history.setSaved(disk.design)
+      savedCode.value = disk.code
+    }
+    historyState()
+    if (disk) bridge.markDirty(s.dirty)
+    s.fit = true
+  }
+
   function step(offset) {
     if (!history || s.mode !== 'design') return
+    const change = history.transition(offset)
+    if (change) {
+      if (s.code !== change.from) {
+        message('这一步也会更改代码。请先在代码页撤销后续编辑，避免丢失手写内容。', true)
+        return
+      }
+      s.code = change.to
+      s.codeFocus = null
+      s.revision++
+    }
     s.design = history.step(offset)
     s.ids = s.ids.filter(get)
     if (!s.ids.length) s.ids = [ROOT]
@@ -191,8 +225,21 @@ export function createStudio(bridge) {
         ) {
           throw new Error('名称须唯一，以汉字、字母或下划线开头')
         }
-        if (item.name !== value && s.code.includes('组件.' + item.name))
-          message('名称已更改，请核对代码中的 组件.' + item.name)
+        if (item.name !== value && item.id !== ROOT) {
+          const result = renameReferences(s.code, item.name, value)
+          if (result.count) {
+            const before = s.code
+            item.name = value
+            s.code = result.code
+            s.codeFocus = null
+            s.revision++
+            history.commit(s.design, undefined, undefined, {before, after: s.code})
+            historyState()
+            message('名称已更新，同步了 ' + result.count + ' 处组件引用')
+            return true
+          }
+          if (result.manual) message('名称已更改，请手动核对 event.js 中的 ' + item.name + ' 引用。')
+        }
       }
       if (key === 'text' && item.type === ROOT && !value.trim()) throw new Error('窗口标题不能为空')
       if (key === 'parent') changeParent(s.design, item, value, tree.value)
@@ -272,6 +319,7 @@ export function createStudio(bridge) {
   }
   function setMode(mode) {
     s.flushDrag?.()
+    if (mode === 'preview') s.ai.open = false
     s.preview = mode === 'preview' ? copy(toRaw(s.design)) : null
     s.mode = mode
   }
@@ -305,6 +353,7 @@ export function createStudio(bridge) {
   }
   function load(result, {restore = false} = {}) {
     if (!result) return
+    s.ai.reset(restore)
     const {json, ...project} = result
     const design = JSON.parse(json)
     const id = restore ? s.active.id : design.controls.find(item => item.type === 'button')?.id
@@ -462,7 +511,14 @@ export function createStudio(bridge) {
       new: () => newProject(),
       open: () => open(),
       save: () => save(),
+      saveClose: async () => {
+        if (!(await save(false, true))) return
+        await nextTick()
+        if (!s.dirty) bridge.closeSaved()
+        else message('保存期间有新的编辑，已保留窗口。')
+      },
       saveAs: () => newProject(true),
+      assistant: () => s.ai.toggle(),
       build: () => execute(true),
       run: () => execute(),
       undo: () => step(-1),
@@ -476,7 +532,9 @@ export function createStudio(bridge) {
     const key = event.key.toLowerCase()
     const typing = event.target.closest('input, textarea, select, [contenteditable], .cm-editor')
     let action
+    if (event.target.closest('.assistant-panel') && !(mod && (key === 'k' || key === 's'))) return
     if (mod && !(s.isMac && event.metaKey)) {
+      if (key === 'k') action = () => command('assistant')
       if (key === 's') action = () => command(event.shiftKey ? 'saveAs' : 'save')
       if (key === 'o') action = () => command('open')
       if (key === 'n') action = () => command('new')
@@ -516,6 +574,10 @@ export function createStudio(bridge) {
   async function init() {
     unsubscribe = bridge.onEvent(({type, value}) => {
       if (type === 'log') log(value)
+      if (type === 'proposal') {
+        s.hasProposal = value
+        if (value) s.message('收到新方案，请在 AI 协作中审阅')
+      }
       if (type === 'external') {
         s.external = true
         if (value) fail(value)
@@ -547,6 +609,7 @@ export function createStudio(bridge) {
     clearTimeout(messageTimer)
     window.removeEventListener('keydown', keyboard, true)
   }
+  s.ai = createAssistant(s, bridge, {snapshot, save, adopt, commit})
   return Object.assign(s, {
     init,
     dispose,

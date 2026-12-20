@@ -21,16 +21,23 @@ const appFiles = [
   'LICENSE.ElectronDesigner',
   'icon.png'
 ]
-const projectFiles = [
-  ...appFiles,
-  'package.cjs',
+const assistantFiles = [
   'files.cjs',
   'designer.cjs',
+  'render.cjs',
+  'tools/preview.js',
+  'tools/preview.css',
+  'tools/PREVIEW-LICENSES.md',
   'tools/engine.mjs',
   'tools/THIRD_PARTY.md',
   'ASSISTANT.md',
   '.agents/skills/electron-designer/SKILL.md',
-  '.claude/skills/electron-designer/SKILL.md',
+  '.claude/skills/electron-designer/SKILL.md'
+]
+const projectFiles = [
+  ...appFiles,
+  'package.cjs',
+  ...assistantFiles,
   'package.json',
   'pnpm-lock.yaml',
   'vite.config.js',
@@ -189,7 +196,7 @@ async function packageProject(dir, electronPath, name, report = () => {}) {
   }
 }
 
-module.exports = {appFiles, projectFiles, checkName, packageProject}
+module.exports = {appFiles, assistantFiles, projectFiles, checkName, packageProject}
 if (require.main === module) {
   const electron = require('electron')
   const name = require('./package.json').productName

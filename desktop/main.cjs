@@ -1,7 +1,10 @@
-const {app, BrowserWindow, Menu, dialog, shell, nativeTheme} = require('electron')
+const {app, BrowserWindow, Menu, clipboard, dialog, shell, nativeTheme} = require('electron')
 const {join, basename} = require('node:path')
 const fs = require('node:fs/promises')
 const {
+  checkSkills,
+  readProposal,
+  hasProposal,
   createProject,
   openProject,
   saveProject,
@@ -9,12 +12,14 @@ const {
   initialData,
   watchProject
 } = require('./projects.cjs')
+const {agentStatus, generate} = require('./agents.cjs')
 const {createProjectWindow} = require('../window/host.cjs')
 const {packageProject} = require('../window/package.cjs')
 
 const isMac = process.platform === 'darwin'
 const isWindows = process.platform === 'win32'
 let studio
+let generating
 let running
 let project
 let stopWatching
@@ -32,6 +37,7 @@ function notify(type, value) {
 
 async function activate(next) {
   stopWatching?.()
+  generating?.abort()
   project = next
   dirty = false
   lastBinary = undefined
@@ -40,15 +46,29 @@ async function activate(next) {
     recents = [dir, ...recents.filter(item => item !== dir)].slice(0, 8)
     await fs.writeFile(recentFile, JSON.stringify(recents)).catch(error => notify('log', error.message))
     try {
-      stopWatching = watchProject(next, error => {
-        if (project === next) notify('external', error)
-      })
+      stopWatching = watchProject(
+        next,
+        error => {
+          if (project === next) notify('external', error)
+        },
+        exists => {
+          if (project === next) notify('proposal', exists)
+        }
+      )
     } catch (error) {
       notify('log', '无法监视文件，保存前会重新检查。' + error.message)
     }
   }
   const json = project.raw?.[0] ?? JSON.stringify(design)
-  return {dir, name: dir ? basename(dir) : '问候卡片', json, code, recents, parent}
+  return {
+    dir,
+    name: dir ? basename(dir) : '问候卡片',
+    json,
+    code,
+    recents,
+    parent,
+    hasProposal: await hasProposal(project)
+  }
 }
 
 async function startup() {
@@ -76,24 +96,72 @@ function checkStopped() {
 function bindWorkspace(win) {
   const contents = win.webContents
   const trusted = event => event.senderFrame === contents.mainFrame
-  function handle(name, action) {
+  function handle(name, action, exclusive = true) {
     contents.ipc.handle('studio:' + name, async (event, ...args) => {
       if (!trusted(event)) return {ok: false, message: '拒绝非主窗口请求'}
-      if (busy) return {ok: false, message: '当前操作尚未完成'}
-      busy = true
+      if (exclusive && busy) return {ok: false, message: '当前操作尚未完成'}
+      if (exclusive) busy = true
       try {
         return {ok: true, data: await action(...args)}
       } catch (error) {
         return {ok: false, message: error.message}
       } finally {
-        busy = false
+        if (exclusive) busy = false
       }
     })
   }
+  contents.ipc.on('studio:close-saved', event => {
+    if (trusted(event) && !busy && !dirty && studio === win) win.close()
+  })
   contents.ipc.on('studio:dirty', (event, value) => {
     if (!trusted(event)) return
     dirty = Boolean(value)
     if (isMac) win.setDocumentEdited(dirty)
+  })
+  contents.ipc.on('studio:cancel-generation', event => {
+    if (trusted(event)) generating?.abort()
+  })
+  contents.ipc.handle('studio:generate', async (event, provider, task) => {
+    if (!trusted(event) || !project || busy || generating)
+      return {ok: false, message: '当前无法生成，请稍后再试'}
+    const controller = new AbortController()
+    generating = controller
+    try {
+      const result = await generate(provider, task, {signal: controller.signal})
+      return {ok: true, data: result}
+    } catch (error) {
+      return {ok: false, message: error.message}
+    } finally {
+      if (generating === controller) generating = null
+    }
+  })
+  handle(
+    'assistant',
+    async () => {
+      const agents = await agentStatus()
+      let skills = false
+      let warning = ''
+      if (project?.dir) {
+        try {
+          skills = await checkSkills(project.dir)
+        } catch (error) {
+          warning = error.message
+        }
+      }
+      return {agents, skills, warning}
+    },
+    false
+  )
+  handle('install-skills', () => checkSkills(ensureProject().dir, true))
+  handle('read-proposal', () => readProposal(ensureProject()))
+  handle('copy-task', text => {
+    if (typeof text !== 'string' || text.length > 12000) throw new Error('复制内容过长')
+    clipboard.writeText(text)
+  })
+  handle('compare', async () => {
+    const current = ensureProject()
+    const disk = await openProject(current.dir)
+    return {base: current.raw, disk: disk.raw}
   })
   handle('start', startup)
   handle('choose-parent', async () => {
@@ -128,7 +196,12 @@ function bindWorkspace(win) {
     }
     return activate(await openProject(chosen))
   })
-  handle('reload', async () => activate(await openProject(ensureProject().dir)))
+  handle('reload', async expected => {
+    const next = await openProject(ensureProject().dir)
+    if (expected && next.raw.some((text, i) => text !== expected[i]))
+      throw new Error('磁盘文件又有更改。请返回并重新对比。')
+    return activate(next)
+  })
   handle('save', async (snapshot, force) => saveProject(ensureProject(), snapshot, force === true))
   handle('run', async () => {
     checkStopped()
@@ -196,7 +269,11 @@ function macMenu() {
     {role: 'editMenu', label: '编辑'},
     {
       label: '项目',
-      submenu: [command('运行或停止', 'Cmd+R', 'run'), command('打包', 'Shift+Cmd+B', 'build')]
+      submenu: [
+        command('AI 协作', 'Cmd+K', 'assistant'),
+        command('运行或停止', 'Cmd+R', 'run'),
+        command('打包', 'Shift+Cmd+B', 'build')
+      ]
     },
     {role: 'windowMenu', label: '窗口'}
   ])
@@ -240,23 +317,25 @@ async function createStudio() {
       notify('log', '操作完成后可以关闭窗口')
       return
     }
-    if (
-      dirty &&
-      dialog.showMessageBoxSync(win, {
-        type: 'warning',
-        buttons: ['继续编辑', '放弃更改'],
+    if (dirty) {
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'question',
+        buttons: ['保存并关闭', '放弃更改', '继续编辑'],
         defaultId: 0,
-        cancelId: 0,
-        message: '项目有未保存的更改',
+        cancelId: 2,
+        message: '关闭前保存更改吗？',
         detail: '放弃更改会丢失上次保存后的设计和代码。'
-      }) !== 1
-    ) {
-      event.preventDefault()
-      return
+      })
+      if (choice !== 1) {
+        event.preventDefault()
+        if (choice === 0) notify('command', 'saveClose')
+        return
+      }
     }
     if (running && !running.isDestroyed()) running.destroy()
   })
   win.on('closed', () => {
+    generating?.abort()
     stopWatching?.()
     studio = null
   })

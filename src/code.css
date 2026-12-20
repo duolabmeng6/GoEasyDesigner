@@ -16,6 +16,20 @@
 .code-space .side-scroll {
   padding-top: 10px;
 }
+.code-nav .search {
+  margin: 12px 12px 0;
+}
+.nav-handler {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
 .code-nav .side-scroll {
   padding: 10px;
 }

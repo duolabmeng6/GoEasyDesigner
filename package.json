@@ -23,7 +23,7 @@
     "check": "pnpm run format:check && pnpm run lint && pnpm test && vite build",
     "bench": "pnpm run build && node tests/performance.mjs",
     "bench:compare": "node tests/compare.mjs",
-    "test:e2e": "pnpm run build && node tests/desktop.mjs && node tests/editor.mjs && node tests/controls.mjs && node tests/large.mjs",
+    "test:e2e": "pnpm run build && node tests/desktop.mjs && node tests/editor.mjs && node tests/controls.mjs && node tests/large.mjs && node tests/assistant.mjs",
     "demo": "pnpm run build:window && node scripts/demo.mjs",
     "package": "pnpm run build && node scripts/package.mjs",
     "package:demo": "pnpm run build:window && node scripts/package.mjs --demo",
@@ -45,6 +45,7 @@
     "@lezer/highlight": "1.2.5",
     "@lucide/vue": "1.94.0",
     "acorn": "8.19.2",
+    "diff": "9.0.0",
     "pinyin-pro": "3.29.5",
     "vue": "3.5.48"
   },

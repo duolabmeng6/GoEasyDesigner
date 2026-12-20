@@ -7,7 +7,8 @@ import {
   copy,
   MAX_CONTROLS
 } from '../../window/src/model.js'
-import {missingHandlers, parseCode} from '../core/handlers.js'
+import {missingHandlers} from '../core/handlers.js'
+import {componentReferences} from '../core/references.js'
 
 export const planVersion = 1
 const limit = 8 * 1024 * 1024
@@ -133,30 +134,8 @@ function changeCode(code, edits, append) {
   return code
 }
 
-// A proposal never imports the project. Check direct references using the syntax tree,
-// leaving computed lookups and arbitrary application logic to the runtime.
-function componentNames(code) {
-  const names = new Set()
-  const pending = [parseCode(code, false)]
-  while (pending.length) {
-    const node = pending.pop()
-    if (
-      node.type === 'MemberExpression' &&
-      node.object?.type === 'Identifier' &&
-      node.object.name === '组件'
-    ) {
-      const key = node.computed ? node.property.value : node.property.name
-      if (typeof key === 'string') names.add(key)
-    }
-    for (const value of Object.values(node)) {
-      if (Array.isArray(value)) {
-        for (const part of value) if (part?.type) pending.push(part)
-      } else if (value?.type) pending.push(value)
-    }
-  }
-  return names
-}
-
+// A proposal never imports the project. Only direct component references
+// are statically knowable and dynamic lookups belong to the runtime.
 export function checkProject({design, code}) {
   validateDesign(design)
   if (
@@ -168,7 +147,7 @@ export function checkProject({design, code}) {
   const missing = missingHandlers(design, code)
   if (missing.length) throw new Error('缺少导出的事件函数 ' + missing.join('、'))
   const names = new Set(design.controls.map(node => node.name))
-  for (const name of componentNames(code))
+  for (const {name} of componentReferences(code).references)
     if (!names.has(name)) throw new Error('event.js 引用了不存在的控件 组件.' + name)
 }
 
@@ -204,4 +183,27 @@ export function compareControls(before, after) {
   }
   for (const node of old.values()) rows.push({kind: 'removed', node, keys: []})
   return rows
+}
+
+// Overlap can be intentional, for example a label over artwork. Report the
+// affected siblings to the agent and reviewer without blocking such designs.
+export function layoutWarnings(design, limit = 12) {
+  const siblings = new Map(),
+    warnings = []
+  for (const node of design.controls) {
+    if (node.hidden) continue
+    const key = node.parent + '#' + node.page
+    const others = siblings.get(key) ?? []
+    for (const other of others) {
+      const width = Math.min(node.x + node.width, other.x + other.width) - Math.max(node.x, other.x)
+      if (width <= 0) continue
+      const height = Math.min(node.y + node.height, other.y + other.height) - Math.max(node.y, other.y)
+      if (height <= 0) continue
+      warnings.push(other.name + ' 与 ' + node.name + ' 重叠 ' + width + ' × ' + height + ' 像素')
+      if (warnings.length >= limit) return warnings
+    }
+    others.push(node)
+    siblings.set(key, others)
+  }
+  return warnings
 }

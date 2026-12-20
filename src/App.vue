@@ -6,18 +6,29 @@
         <CircleAlert :size="15" />
         项目文件在外部已更改
         <button @click="s.reload()">重新加载</button>
+        <button :disabled="!!s.busy" @click="s.ai.compare()">对比改动</button>
         <button aria-label="稍后处理" title="稍后处理" @click="s.external = false"><X :size="15" /></button>
       </div>
-      <main>
-        <div class="design-space" :inert="s.mode === 'code'">
-          <Library v-show="s.mode === 'design' && s.leftOpen" :key="s.revision" />
-          <Stage />
-          <Inspector v-if="s.mode === 'design' && s.rightOpen" />
-        </div>
-        <CodeEditor v-if="visitedCode" v-show="s.mode === 'code'" :key="s.revision" />
-        <ActivityLog v-if="s.logOpen" />
-      </main>
-      <ProjectDialog v-if="s.modal" :key="s.modal.kind" />
+      <div v-else-if="s.hasProposal" class="external-alert proposal-alert">
+        <Sparkles :size="15" />
+        收到项目修改方案
+        <button :disabled="!!s.busy || !!s.ai.busy" @click="openPlan">审阅方案</button>
+        <button aria-label="稍后审阅" @click="s.hasProposal = false"><X :size="15" /></button>
+      </div>
+      <div class="work-area">
+        <main>
+          <div class="design-space" :inert="s.mode === 'code'">
+            <Library v-show="s.mode === 'design' && s.leftOpen" :key="s.revision" />
+            <Stage />
+            <Inspector v-if="s.mode === 'design' && s.rightOpen && !s.ai.open" />
+          </div>
+          <CodeEditor v-if="visitedCode" v-show="s.mode === 'code'" :key="s.revision" />
+          <ActivityLog v-if="s.logOpen" />
+        </main>
+        <AssistantPanel v-if="s.ai.open" />
+      </div>
+      <ReviewDialog v-if="s.modal?.kind === 'review'" />
+      <ProjectDialog v-else-if="s.modal" :key="s.modal.kind" />
     </template>
     <div v-else class="splash">
       <img :src="icon" alt="" width="66" />
@@ -46,7 +57,7 @@
 
 <script setup>
 import {defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch} from 'vue'
-import {CircleAlert, CircleCheck, LoaderCircle, X} from '@lucide/vue'
+import {CircleAlert, CircleCheck, Sparkles, LoaderCircle, X} from '@lucide/vue'
 import {createStudio, studioKey} from './core/studio.js'
 import icon from '../assets/icon.svg'
 import Toolbar from './components/Toolbar.vue'
@@ -57,9 +68,15 @@ import Inspector from './components/Inspector.vue'
 import ActivityLog from './components/ActivityLog.vue'
 import ProjectDialog from './components/ProjectDialog.vue'
 
+const AssistantPanel = defineAsyncComponent(() => import('./components/AssistantPanel.vue'))
+const ReviewDialog = defineAsyncComponent(() => import('./components/ReviewDialog.vue'))
 const CodeEditor = defineAsyncComponent(() => import('./components/CodeEditor.vue'))
 const s = createStudio(window.studio)
 provide(studioKey, s)
+function openPlan() {
+  s.ai.toggle(true)
+  s.ai.prepare('read')
+}
 const visitedCode = ref(false)
 watch(
   () => [s.mode, s.revision],

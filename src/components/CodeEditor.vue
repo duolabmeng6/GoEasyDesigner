@@ -2,7 +2,19 @@
   <section class="code-space">
     <aside class="sidebar left-panel code-nav">
       <h2>事件导航</h2>
-      <RowList v-slot="{rows}" :rows="navigation">
+      <div class="search">
+        <Search :size="15" />
+        <input
+          v-model="query"
+          aria-label="搜索事件"
+          placeholder="搜索控件、事件或函数"
+          @keydown.esc="query = ''"
+          @keydown.enter="openResult"
+        />
+        <button v-if="query" aria-label="清空事件搜索" @click="query = ''"><CircleX :size="14" /></button>
+      </div>
+      <RowList v-slot="{rows}" :rows="navigation" :reset="query">
+        <p v-if="!navigation.length" class="side-empty">没有匹配的事件</p>
         <template v-for="{node, event} in rows" :key="(event || '') + ':' + node.id">
           <button
             v-if="!event"
@@ -18,6 +30,7 @@
           <button v-else :title="node.events[event]" class="nav-event" @click="s.editEvent(node, event)">
             <Zap :size="13" />
             {{ eventLabels[event] }}
+            <span v-if="query" class="nav-handler">{{ node.events[event] }}</span>
           </button>
         </template>
       </RowList>
@@ -32,6 +45,15 @@
           <Sparkles :size="14" />
           补全
         </button>
+        <button
+          class="icon-button small"
+          :aria-pressed="wrap"
+          aria-label="自动换行"
+          title="自动换行"
+          @click="toggleWrap"
+        >
+          <WrapText :size="15" />
+        </button>
         <button class="icon-button small" aria-label="查找代码" title="查找代码" @click="search">
           <Search :size="15" />
         </button>
@@ -39,8 +61,8 @@
           class="icon-button small"
           aria-label="打开中文 API"
           title="中文 API"
-          :aria-pressed="showHelp"
-          @click="showHelp = !showHelp"
+          :aria-pressed="showHelp && !s.ai.open"
+          @click="toggleHelp"
         >
           <BookOpen :size="15" />
         </button>
@@ -59,7 +81,7 @@
         <span>JavaScript</span>
       </div>
     </div>
-    <aside v-if="showHelp" class="sidebar right-panel code-help">
+    <aside v-if="showHelp && !s.ai.open" class="sidebar right-panel code-help">
       <h2>中文 API</h2>
       <div class="side-scroll">
         <p>输入拼音首字母，从候选中选择。点击下方示例可插入光标所在位置。</p>
@@ -78,8 +100,19 @@
 
 <script setup>
 import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {BookOpen, ChevronUp, FileCode2, Plus, Search, Sparkles, SquareTerminal, Zap} from '@lucide/vue'
-import {EditorState} from '@codemirror/state'
+import {
+  BookOpen,
+  ChevronUp,
+  CircleX,
+  WrapText,
+  FileCode2,
+  Plus,
+  Search,
+  Sparkles,
+  SquareTerminal,
+  Zap
+} from '@lucide/vue'
+import {Compartment, EditorState} from '@codemirror/state'
 import {
   EditorView,
   keymap,
@@ -110,7 +143,7 @@ import {linter, lintGutter, nextDiagnostic} from '@codemirror/lint'
 import {searchKeymap, openSearchPanel} from '@codemirror/search'
 import {tags} from '@lezer/highlight'
 import {controls, eventLabels} from '../../window/src/model.js'
-import {apiHelp, initials, parseCode, suggestions} from '../core/events.js'
+import {apiHelp, initials, parseCode, searchKeys, suggestions} from '../core/events.js'
 import {studioKey} from '../core/studio.js'
 import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
@@ -121,18 +154,62 @@ const line = ref(1)
 const column = ref(1)
 const problem = ref('')
 const showHelp = ref(true)
+const wrap = ref(localStorage.getItem('wrap') !== 'false')
+const wrapping = new Compartment()
+function toggleWrap() {
+  wrap.value = !wrap.value
+  localStorage.setItem('wrap', String(wrap.value))
+  editor.dispatch({effects: wrapping.reconfigure(wrap.value ? EditorView.lineWrapping : [])})
+}
+const query = ref('')
+const nodes = computed(() => [s.design.window, ...s.design.controls])
+const searchable = computed(() =>
+  nodes.value.map(node => ({
+    node,
+    name: searchKeys(node.name),
+    events: Object.keys(node.events).map(event => ({
+      event,
+      handler: searchKeys(node.events[event]),
+      label: searchKeys(eventLabels[event])
+    }))
+  }))
+)
 const navigation = computed(() => {
   const result = []
-  for (const node of [s.design.window, ...s.design.controls]) {
+  const term = query.value.trim().toLowerCase()
+  if (term) {
+    const has = keys => keys.lower.includes(term) || keys.full.includes(term) || keys.short.includes(term)
+    for (const {node, name, events} of searchable.value) {
+      const include = has(name) || node.type.includes(term)
+      const matches = include
+        ? events
+        : events.filter(
+            ({event, handler, label}) => event.toLowerCase().includes(term) || has(label) || has(handler)
+          )
+      if (include || matches.length) result.push({node})
+      for (const {event} of matches) result.push({node, event})
+    }
+    return result
+  }
+  for (const node of nodes.value) {
     result.push({node})
     for (const event of Object.keys(node.events)) result.push({node, event})
   }
   return result
 })
+function openResult(e) {
+  if (e.isComposing) return
+  const [first, second] = navigation.value
+  if (first) s.editEvent(first.node, second?.event)
+}
 let editor
 let editorText = s.code
 const lineBreak = s.code.includes('\r\n') ? '\r\n' : '\n'
 
+function toggleHelp() {
+  showHelp.value = s.ai.open || !showHelp.value
+  s.ai.toggle(false)
+}
 function completion(context) {
   const word = context.matchBefore(/[$_\p{ID_Continue}]*/u)
   if (!word) return null
@@ -209,6 +286,7 @@ onMounted(() => {
       doc: s.code.replaceAll('\r\n', '\n'),
       extensions: [
         EditorView.contentAttributes.of({'aria-label': 'JavaScript 事件代码', spellcheck: 'false'}),
+        wrapping.of(wrap.value ? EditorView.lineWrapping : []),
         lineNumbers(),
         foldGutter(),
         history(),

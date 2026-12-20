@@ -89,6 +89,10 @@
               <div v-if="!s.design.controls.length && !ghost" class="empty-canvas">
                 <MousePointer2 :size="25" />
                 <span>拖入或点击左侧控件</span>
+                <button v-if="!s.ai.open" @pointerdown.stop @dblclick.stop @click.stop="s.ai.toggle(true)">
+                  <Sparkles :size="15" />
+                  用 AI 设计
+                </button>
               </div>
               <div v-if="ghost" class="drop-ghost" :style="styleRect(ghost)">
                 {{ controls[ghost.type].label }}
@@ -186,6 +190,7 @@ import {
   Magnet,
   Minus,
   MousePointer2,
+  Sparkles,
   PanelsTopLeft,
   Plus,
   Scan,

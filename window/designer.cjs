@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const {randomUUID} = require('node:crypto')
+const {render} = require('./render.cjs')
 const {openProject, saveProject, readText, rawFiles, changed, names, proposalFile} = require('./files.cjs')
 const {
   catalog,
@@ -8,6 +9,7 @@ const {
   checkProject,
   prepareChange,
   compareControls,
+  layoutWarnings,
   parsePlan
 } = require('./tools/engine.mjs')
 
@@ -27,6 +29,7 @@ async function input(file) {
 function summary({design, code}) {
   const nodes = [design.window, ...design.controls]
   return {
+    warnings: layoutWarnings(design),
     controls: design.controls.length,
     bindings: nodes.reduce((n, node) => n + Object.keys(node.events).length, 0),
     lines: code.split('\n').length
@@ -66,8 +69,11 @@ async function apply(project, next) {
 
 async function main(command, file) {
   if (command === 'catalog') return catalog(file)
-  if (!['inspect', 'check', 'preview', 'propose', 'apply'].includes(command)) {
-    return {usage: 'node designer.cjs inspect | catalog [type] | check | preview|propose|apply [plan.json|-]'}
+  if (!['inspect', 'check', 'render', 'preview', 'propose', 'apply'].includes(command)) {
+    return {
+      usage:
+        'node designer.cjs inspect | catalog [type] | check | render [plan.json|-] | preview|propose|apply [plan.json|-]'
+    }
   }
   const project = await openProject(__dirname)
   const base = await revision(project)
@@ -96,6 +102,11 @@ async function main(command, file) {
   if (command === 'check') {
     checkProject(project)
     return {valid: true, base, ...summary(project)}
+  }
+  if (command === 'render') {
+    const current = file ? await prepareChange(project, await input(file)) : project
+    const name = await render(project.dir, current.design)
+    return {base, preview: name, eventsEnabled: false, ...summary(current)}
   }
   const raw = await input(file)
   const next = await prepareChange(project, raw)

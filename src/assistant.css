@@ -1,0 +1,371 @@
+:root {
+  --ai: light-dark(#5156cc, #b6b0ff);
+  --ai-bg: color-mix(in srgb, var(--ai) 10%, transparent);
+  --success: light-dark(#148245, #57d983);
+}
+.assistant-trigger,
+.empty-canvas button {
+  position: relative;
+  min-height: 31px;
+  padding: 0 10px;
+  color: var(--ai);
+  border-radius: 8px;
+  font-weight: 550;
+  white-space: nowrap;
+  background: var(--ai-bg);
+}
+.assistant-trigger:hover,
+.empty-canvas button:hover {
+  background: color-mix(in srgb, var(--ai) 17%, transparent);
+}
+.assistant-trigger[aria-pressed='true'] {
+  color: white;
+  background: linear-gradient(115deg, #526cea, #7454d6);
+}
+.assistant-trigger .modified-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  background: #ff9031;
+  box-shadow: 0 0 0 1.5px var(--bar);
+}
+.empty-canvas button {
+  pointer-events: auto;
+  padding: 0 14px;
+}
+.proposal-alert > svg {
+  color: var(--ai);
+}
+.assistant-panel {
+  width: clamp(320px, 26vw, 386px);
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--split);
+  background: var(--panel-right);
+}
+.ai-heading,
+.assistant-provider,
+.assistant-context,
+.assistant-prompt-footer,
+.assistant-recipes h3,
+.assistant-dir,
+.assistant-import,
+.assistant-ready,
+.assistant-error {
+  display: flex;
+  align-items: center;
+}
+.ai-heading {
+  margin: 15px 15px 12px 18px;
+  gap: 7px;
+}
+.ai-heading > svg {
+  color: var(--ai);
+}
+.ai-heading h2 {
+  font-weight: 600;
+}
+.assistant-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 18px;
+  scrollbar-width: thin;
+}
+.assistant-tabs button {
+  height: 27px;
+  font-size: 13px;
+}
+.assistant-ready,
+.assistant-error {
+  gap: 8px;
+  padding: 10px;
+  margin: 14px 0 0;
+  border-radius: 10px;
+  color: var(--blue);
+  background: var(--blue-bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.assistant-ready span {
+  flex: 1;
+}
+.assistant-error {
+  align-items: start;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  user-select: text;
+}
+.assistant-error svg {
+  margin-top: 2px;
+}
+.assistant-form {
+  margin: 16px 0 0;
+}
+.assistant-provider {
+  margin-bottom: 9px;
+  position: relative;
+}
+.assistant-provider select {
+  border: 0;
+  appearance: none;
+  font-weight: 600;
+  background: transparent;
+  padding: 3px 22px 3px 6px;
+  margin-left: -6px;
+  font-size: 14px;
+  field-sizing: content;
+  border-radius: 6px;
+}
+.assistant-provider select:hover {
+  background: var(--hover);
+}
+.assistant-provider > svg {
+  margin-left: -19px;
+  pointer-events: none;
+  color: var(--text-2);
+}
+.assistant-provider > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.assistant-provider i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.assistant-provider .available i {
+  background: var(--success);
+}
+.assistant-input,
+.assistant-paste textarea {
+  background: light-dark(#fff, #1c1d20);
+  box-shadow: inset 0 0 0 1px var(--split);
+  border-radius: 12px;
+  padding: 12px;
+}
+.assistant-input:focus-within,
+.assistant-paste textarea:focus {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ai) 70%, transparent),
+    0 0 0 3px var(--ai-bg);
+}
+.assistant-context {
+  margin-bottom: 10px;
+}
+.assistant-context > button,
+.assistant-context > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 11px;
+  gap: 5px;
+  height: 22px;
+  border-radius: 6px;
+  padding: 0 7px;
+  background: var(--ai-bg);
+  color: var(--ai);
+}
+.assistant-context button:hover {
+  background: var(--press);
+}
+.assistant-context button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.assistant-body textarea {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 0;
+  background: transparent;
+  width: 100%;
+  border: none;
+  outline: 0;
+  display: block;
+  resize: vertical;
+  min-height: 70px;
+  max-height: 38vh;
+}
+.assistant-input textarea::placeholder {
+  color: var(--muted);
+}
+.assistant-prompt-footer {
+  justify-content: space-between;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.assistant-prompt-footer button {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.assistant-prompt-footer button:hover {
+  color: var(--blue);
+}
+.assistant-body p {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 10px 0 12px;
+  overflow-wrap: anywhere;
+}
+.assistant-body p code {
+  font-family: var(--mono);
+  color: var(--text);
+  user-select: text;
+}
+.assistant-body .ai-primary {
+  display: flex;
+  position: relative;
+  width: 100%;
+  min-height: 35px;
+  margin-top: 10px;
+}
+.ai-primary kbd {
+  position: absolute;
+  right: 11px;
+  opacity: 0.8;
+  font: 500 11px var(--mono);
+}
+.assistant-recipes,
+.assistant-folder {
+  border-top: 1px solid var(--hairline);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.assistant-body h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.assistant-recipes h3 span {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.assistant-recipes button,
+.assistant-dir {
+  width: calc(100% + 14px);
+  margin-left: -7px;
+  padding: 9px 7px;
+  gap: 10px;
+  text-align: left;
+  border-radius: 10px;
+  justify-content: start;
+}
+.assistant-recipes button:hover,
+.assistant-dir:hover {
+  background: var(--hover);
+}
+.assistant-recipes button span {
+  flex: 1;
+}
+.assistant-recipes button i {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: var(--blue-bg);
+  border-radius: 9px;
+  flex: none;
+}
+.assistant-recipes button[data-recipe='form'] i {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, transparent);
+}
+.assistant-recipes button[data-recipe='greet'] i {
+  color: var(--ai);
+  background: var(--ai-bg);
+}
+.assistant-recipes button b {
+  font-weight: 500;
+}
+.assistant-recipes small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+  margin-top: 1px;
+}
+.assistant-recipes button > svg,
+.assistant-dir svg:last-child {
+  color: var(--muted);
+}
+.assistant-dir {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--blue);
+}
+.assistant-dir span {
+  flex: 1;
+  user-select: text;
+}
+.assistant-import {
+  margin-top: 16px;
+  gap: 18px;
+}
+.ai-link {
+  color: var(--blue);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ai-link:hover:enabled {
+  text-decoration: underline;
+}
+.assistant-paste {
+  margin-top: 12px;
+  text-align: right;
+}
+.assistant-paste textarea {
+  padding: 11px;
+  margin-bottom: 9px;
+  font: 12px/1.6 var(--mono);
+}
+@media (max-width: 1220px) {
+  .assistant-label {
+    display: none;
+  }
+  .assistant-trigger {
+    padding: 0 8px;
+  }
+  .toolbar-right .action {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 1130px) {
+  [data-platform='win32'] .toolbar-right .divider {
+    display: none;
+  }
+  [data-platform='win32'] .toolbar-right .action {
+    padding: 0 8px;
+  }
+}
+@media (max-height: 730px) {
+  .ai-heading {
+    margin-top: 10px;
+    margin-bottom: 9px;
+  }
+  .assistant-form {
+    margin-top: 11px;
+  }
+  .assistant-input textarea {
+    height: 72px;
+  }
+  .assistant-recipes,
+  .assistant-folder {
+    margin-top: 15px;
+    padding-top: 12px;
+  }
+  .assistant-recipes button {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}

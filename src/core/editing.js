@@ -1,9 +1,9 @@
 import {toRaw} from 'vue'
 import {
   ROOT,
-  controls,
   clamp,
   constrain,
+  controlBounds,
   isParent,
   nextName,
   makeControl,
@@ -27,15 +27,63 @@ function checkDepth(index, parent, height = 1) {
   if (height > MAX_DEPTH) throw new Error('容器嵌套最多 ' + MAX_DEPTH + ' 层')
 }
 
+// A library click has no pointer target. Look for the closest free space
+// to the centre, preferring a small gap. Drag-and-drop always uses its point.
+function placeByClick(parent, item, siblings) {
+  const {top, right, bottom} = controlBounds(item, parent)
+  const maxX = right - item.width
+  const maxY = bottom - item.height
+  const cx = Math.round(maxX / 2)
+  const cy = Math.round((top + maxY) / 2)
+  const byLeft = siblings.filter(node => !node.hidden).sort((a, b) => a.x - b.x)
+  for (const gap of [12, 0]) {
+    const rows = new Set([cy, top, maxY])
+    for (const node of byLeft) {
+      rows.add(node.y + node.height + gap)
+      rows.add(node.y - item.height - gap)
+    }
+    let best,
+      score = Infinity
+    // For each possible row, sweep the occupied horizontal intervals once.
+    // Between two edges moving closer to the centre can only improve the fit.
+    for (const y of rows) {
+      const dy = (y - cy) ** 2
+      if (y < top || y > maxY || dy >= score) continue
+      let left = 0
+      function tryGap(end) {
+        if (end < left) return
+        const x = clamp(cx, left, end)
+        const distance = dy + (x - cx) ** 2
+        if (distance < score) {
+          score = distance
+          best = {x, y}
+        }
+      }
+      for (const node of byLeft) {
+        if (node.y >= y + item.height + gap || node.y + node.height + gap <= y) continue
+        tryGap(node.x - item.width - gap)
+        left = Math.max(left, node.x + node.width + gap)
+        if (left > maxX) break
+      }
+      tryGap(maxX)
+    }
+    if (best) {
+      Object.assign(item, best)
+      return
+    }
+  }
+  // No free rectangle fits. Offset the new selection to keep it reachable.
+  const offset = ((byLeft.length % 7) + 1) * 10
+  item.x = Math.min(maxX, cx + offset)
+  item.y = Math.min(maxY, cy + offset)
+}
+
 export function addControl(design, type, position, parentId = ROOT) {
   const parent = getControl(design, parentId)
   if (!parent || !isParent(parent.type)) throw new Error('请选择窗口或容器')
   if (design.controls.length >= MAX_CONTROLS) throw new Error('窗口最多容纳 ' + MAX_CONTROLS + ' 个控件')
   if (parent.id !== ROOT) checkDepth(indexDesign(design), parent)
-  const defaults = controls[type]
-  const offset = position ? 0 : (children(toRaw(design), parentId).length % 6) * 12
-  const x = position?.x ?? (parent.width - defaults.width) / 2 + offset
-  const y = position?.y ?? (parent.height - defaults.height) / 2 + offset
+  const {x, y} = position ?? {x: 0, y: 0}
   const item = makeControl(
     type,
     nextName(toRaw(design), type),
@@ -45,6 +93,7 @@ export function addControl(design, type, position, parentId = ROOT) {
     parent.type === 'tabs' ? parent.value : 0
   )
   constrain(item, parent)
+  if (!position) placeByClick(parent, item, children(toRaw(design), parentId, item.page))
   design.controls.push(item)
   return item
 }
@@ -211,9 +260,10 @@ export function snapshotHistory(initial, limit = 80) {
   let lastTime = 0
   return {
     // Only supply single when NO other control, order or parent can change.
-    commit(value, key, single) {
+    commit(value, key, single, codeChange) {
       const entry = capture(value, list[current], single)
-      if (matches(entry, list[current])) return
+      if (!codeChange && matches(entry, list[current])) return
+      if (codeChange) entry.codeChange = codeChange
       list.length = current + 1
       if (key && key === lastKey && Date.now() - lastTime < 550) list[current] = entry
       else {
@@ -223,6 +273,18 @@ export function snapshotHistory(initial, limit = 80) {
       }
       lastTime = Date.now()
       lastKey = key
+    },
+    // Only a reviewed multi-file edit owns a code transition. Regular text
+    // edits stay in CodeMirror's history and must never be silently discarded.
+    transition(offset) {
+      if (offset < 0 && current === 0) return
+      const code = list[offset < 0 ? current : current + 1]?.codeChange
+      if (!code) return
+      return offset < 0 ? {from: code.after, to: code.before} : {from: code.before, to: code.after}
+    },
+    setSaved(value) {
+      saved = capture(value)
+      lastKey = undefined
     },
     step(offset) {
       current = clamp(current + offset, 0, list.length - 1)

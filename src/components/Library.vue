@@ -14,16 +14,21 @@
         :placeholder="s.sidebar === 'library' ? '搜索控件' : '搜索图层'"
         aria-label="搜索"
         @keydown.esc="search = ''"
+        @keydown.enter="chooseFirst"
       />
       <button v-if="search" aria-label="清空搜索" @click="search = ''"><CircleX :size="14" /></button>
     </div>
     <div v-if="s.sidebar === 'library'" class="side-scroll">
       <section v-for="group in matches" :key="group.name" class="library-group">
-        <button class="group-label" :aria-expanded="!collapsed.has(group.name)" @click="toggle(group.name)">
+        <button
+          class="group-label"
+          :aria-expanded="searching || !collapsed.has(group.name)"
+          @click="toggle(group.name)"
+        >
           <ChevronDown :class="{folded: collapsed.has(group.name)}" :size="13" />
           {{ group.name }}
         </button>
-        <div v-if="!collapsed.has(group.name)" class="tool-grid">
+        <div v-if="searching || !collapsed.has(group.name)" class="tool-grid">
           <button
             v-for="type in group.types"
             :key="type"
@@ -209,6 +214,13 @@ const layers = computed(() => {
   const keys = names.value
   return hierarchy.value.filter(({node}, index) => match(keys[index], node.type))
 })
+function chooseFirst(event) {
+  if (event.isComposing || !query.value) return
+  if (s.sidebar === 'library') {
+    const type = matches.value[0]?.types[0]
+    if (type) insert(type)
+  } else if (layers.value.length) s.select(layers.value[0].node.id)
+}
 function insert(type) {
   const parent = isParent(s.active.type) ? s.active.id : s.active.parent
   s.add(type, null, parent)

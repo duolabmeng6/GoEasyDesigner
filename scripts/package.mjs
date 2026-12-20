@@ -41,6 +41,7 @@ async function prepareStudio() {
     'assets/icon.png',
     'dist',
     'LICENSE',
+    'desktop/agents.cjs',
     'desktop/main.cjs',
     'desktop/preload.cjs',
     'desktop/projects.cjs',
@@ -66,6 +67,8 @@ try {
     for (const file of projectFiles) {
       if (!appFiles.includes(file) && file !== 'package.json') await rm(join(source, file))
     }
+    for (const directory of ['tools', '.agents', '.claude'])
+      await rm(join(source, directory), {recursive: true, force: true})
     const manifest = {
       name: 'hello-window',
       productName: name,
