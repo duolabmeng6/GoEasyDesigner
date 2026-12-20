@@ -107,13 +107,14 @@
             }}。请移除敏感信息。
           </p>
           <button
-            v-if="ai.busy === '生成方案'"
+            v-if="ai.busy === '生成方案' || ai.busy === '正在取消'"
+            :disabled="ai.busy === '正在取消'"
             class="action ai-primary"
             data-testid="ai-cancel"
             @click="ai.cancel()"
           >
             <LoaderCircle class="spinner" :size="15" />
-            生成中，点击取消
+            {{ ai.busy === '正在取消' ? '正在取消…' : '生成中，点击取消' }}
           </button>
           <button
             v-else
@@ -221,7 +222,7 @@
 </template>
 
 <script setup>
-import {computed, inject, ref, onMounted, watch} from 'vue'
+import {computed, inject, ref, onMounted, watch, toRaw} from 'vue'
 import {
   AppWindow,
   ArrowUpRight,
@@ -236,6 +237,7 @@ import {
   ListPlus,
   LoaderCircle,
   MessageSquare,
+  Moon,
   PackagePlus,
   Plus,
   RefreshCw,
@@ -246,6 +248,7 @@ import {
   X
 } from '@lucide/vue'
 import {studioKey} from '../core/studio.js'
+import {matchesNightExample} from '../assistant/recipes.js'
 import {ROOT} from '../../window/src/model.js'
 
 const s = inject(studioKey)
@@ -279,11 +282,27 @@ const input = ref()
 const paste = ref(false)
 const pasted = ref('')
 const shortcut = s.isMac ? '⌘↵' : 'Ctrl+↵'
+const nightReady = ref(false)
+watch(
+  () => [s.dirty, s.revision],
+  async ([dirty], old, cleanup) => {
+    let current = true
+    cleanup(() => {
+      current = false
+    })
+    nightReady.value = false
+    if (!dirty && (await matchesNightExample({design: toRaw(s.design), code: s.code})) && current)
+      nightReady.value = true
+  },
+  {immediate: true}
+)
 const recipes = computed(() => {
   const list = [
     {id: 'counter', title: '添加计数器', hint: '记录次数，支持一键清零', icon: ListPlus},
     {id: 'form', title: '添加问候表单', hint: '输入检查、回车提交和弹窗', icon: TextCursorInput}
   ]
+  if (nightReady.value)
+    list.unshift({id: 'night', title: '换上星夜主题', hint: '调整配色和布局，增加计数清零', icon: Moon})
   if (s.active.type === 'button' && !s.active.events.click && s.selected.length === 1 && ai.includeSelection)
     list.unshift({
       id: 'greet',
@@ -310,9 +329,13 @@ function clearRequest() {
   input.value.focus()
 }
 function example() {
-  ai.request = selection.value
-    ? '保留选中控件的位置和功能，优化文字和配色，使层次更清晰。'
-    : '设计一张待办卡片，包含输入框、添加按钮和任务列表。按回车也能添加，输入为空时弹窗提示。'
+  ai.request = ai.revising
+    ? '保留草稿的功能，优化对齐和控件间距。'
+    : nightReady.value
+      ? '保留输入框和发送问候事件。把卡片换成夜景风格，在次数旁加一个清零按钮，点击后同时清零变量和文字。'
+      : selection.value
+        ? '保留选中控件的位置和功能，优化文字和配色，使层次更清晰。'
+        : '设计一张待办卡片，包含输入框、添加按钮和任务列表。按回车也能添加，输入为空时弹窗提示。'
   input.value.focus()
 }
 function key(event) {

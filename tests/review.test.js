@@ -200,3 +200,19 @@ test('所有本地方案可叠加于三种模板，支持窄窗口并保留原�
   const form = await prepareChange(bound, await samplePlan(bound, 'form'))
   assert.ok(form.design.window.width >= 356)
 })
+
+test('星夜案例只对应原始问候卡片，保留旧事件并可清零', async () => {
+  const {matchesNightExample} = await import('../src/assistant/recipes.js')
+  const source = await initialData('hello')
+  const raw = await samplePlan(source, 'night')
+  assert.equal(await matchesNightExample(source), true)
+  const night = await prepareChange(source, raw)
+  const button = night.design.controls.find(n => n.name === '清零按钮')
+  assert.equal(button.events.click, '清零按钮被单击')
+  assert.ok(night.code.startsWith(source.code))
+  assert.ok(night.code.includes('次数 = 0'))
+  assert.equal(await matchesNightExample(night), false)
+  source.code += '\n// 草稿'
+  assert.equal(await matchesNightExample(source), false)
+  await assert.rejects(prepareChange(source, raw), /版本/)
+})

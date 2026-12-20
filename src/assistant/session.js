@@ -72,11 +72,18 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     await nextTick()
     document.querySelector('.assistant-input textarea')?.focus()
   }
-  function cancel() {
-    ticket++
-    ai.busy = ''
-    bridge.cancelGeneration()
-    s.message('已取消生成')
+  async function cancel() {
+    if (ai.busy !== '生成方案') return
+    const run = ++ticket
+    ai.busy = '正在取消'
+    try {
+      await bridge.cancelGeneration()
+      if (run === ticket) s.message('已取消生成')
+    } catch (error) {
+      if (run === ticket) ai.error = error.message
+    } finally {
+      if (run === ticket) ai.busy = ''
+    }
   }
 
   function flush() {

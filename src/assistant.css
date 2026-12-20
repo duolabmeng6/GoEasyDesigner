@@ -282,6 +282,7 @@
   color: var(--success);
   background: color-mix(in srgb, var(--success) 9%, transparent);
 }
+.assistant-recipes button[data-recipe='night'] i,
 .assistant-recipes button[data-recipe='greet'] i {
   color: var(--ai);
   background: var(--ai-bg);

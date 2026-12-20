@@ -42,7 +42,10 @@ async function provideClients(home) {
     const {base,design,code}=JSON.parse(prompt.split('当前项目 ')[1].split('\n')[0])
     const {request,selected}=JSON.parse(prompt.split('用户需求 ')[1])
     const isCodex=process.argv.includes('exec')
-    if(request==='取消')setTimeout(()=>{},60000)
+    if(request==='取消'){
+       fs.writeFileSync(process.env.ED_TEST_SIGNAL,process.cwd())
+       setTimeout(()=>{},60000)
+    }
     else if(request==='无效方案')console.log('invalid')
     else{
       if(request==='继续改草稿'&&(design.controls[0].text!=='问好'||!code.includes('问候事件')))process.exit(1)
@@ -127,6 +130,7 @@ function cli(command, input) {
   )
 }
 try {
+  process.env.ED_TEST_SIGNAL = join(test.home, '已启动.txt')
   await provideClients(test.home)
   const {app, page} = await test.launch({binary: process.env.ED_DESIGNER})
   await app.evaluate(({clipboard}) => {
@@ -159,6 +163,15 @@ try {
     await prompt.fill(text)
     await page.getByTestId('ai-generate').click()
   }
+  await tool.click()
+  await page.locator('[data-recipe=night]').click()
+  await review.waitFor()
+  await review.locator('.window-caption', {hasText: '星夜问候'}).waitFor()
+  await screenshot(page, 'night-example')
+  await adopt()
+  await node('清零按钮').waitFor()
+  await button('撤销').click()
+  await dirty.waitFor({state: 'detached'})
   await configureProjects(page, name)
   const initial = await read()
   await button('用 AI 设计').click()
@@ -220,10 +233,16 @@ try {
   await tool.click()
   await provider.selectOption('claude')
   await generate('取消')
+  const temporary = await until(
+    () => readFile(process.env.ED_TEST_SIGNAL, 'utf8').catch(() => null),
+    '等待子进程启动'
+  )
   await page.getByTestId('ai-cancel').click()
   await page.getByText('已取消生成', {exact: true}).waitFor()
+  await assert.rejects(access(temporary), {code: 'ENOENT'})
   await generate('无效方案')
-  await page.locator('.assistant-error', {hasText: 'JSON'}).waitFor()
+  await page.locator('.assistant-error').waitFor()
+  assert.match(await page.locator('.assistant-error').innerText(), /JSON/)
   await generate('稍后返回')
   await page.locator('[data-tool=label]').click()
   await review.waitFor()
@@ -374,6 +393,23 @@ try {
   await count(launched.page)
   await launched.app.close()
   console.log('通过  关闭时继续编辑或保存、移走项目源码、独立启动打包应用并验证问候与计数')
+  await rm(process.env.ED_TEST_SIGNAL, {force: true})
+  const closing = await test.launch({binary: process.env.ED_DESIGNER})
+  await closing.page.getByTestId('assistant').click()
+  await closing.page.getByLabel('选择 AI 工具').selectOption('claude')
+  await closing.page.getByLabel('描述需求').fill('取消')
+  await closing.page.getByTestId('ai-generate').click()
+  const path = await until(
+    () => readFile(process.env.ED_TEST_SIGNAL, 'utf8').catch(() => null),
+    '等待退出前的子进程'
+  )
+  const finalWin = await closing.app.browserWindow(closing.page)
+  const finished = closing.page.waitForEvent('close', {timeout: 14000})
+  await finalWin.evaluate(w => w.close())
+  await finished
+  await assert.rejects(access(path), {code: 'ENOENT'})
+  await closing.app.close().catch(() => {})
+  console.log('通过  生成中关闭窗口，确认子进程退出并删除临时目录')
   assert.deepEqual(test.errors, [])
 } finally {
   if (test.errors.length) console.error(test.errors)

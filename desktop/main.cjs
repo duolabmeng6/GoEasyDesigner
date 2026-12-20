@@ -35,9 +35,18 @@ function notify(type, value) {
   if (studio && !studio.isDestroyed()) studio.webContents.send('studio:event', {type, value})
 }
 
+// Generation finishes only after the child has exited and its private files
+// have been removed. The Windows process tree can take time to terminate.
+async function cancelGeneration() {
+  const active = generating
+  if (!active) return
+  active.controller.abort()
+  await active.finished
+}
+
 async function activate(next) {
   stopWatching?.()
-  generating?.abort()
+  await cancelGeneration()
   project = next
   dirty = false
   lastBinary = undefined
@@ -118,21 +127,26 @@ function bindWorkspace(win) {
     dirty = Boolean(value)
     if (isMac) win.setDocumentEdited(dirty)
   })
-  contents.ipc.on('studio:cancel-generation', event => {
-    if (trusted(event)) generating?.abort()
-  })
+  handle('cancel-generation', cancelGeneration, false)
   contents.ipc.handle('studio:generate', async (event, provider, task) => {
     if (!trusted(event) || !project || busy || generating)
       return {ok: false, message: '当前无法生成，请稍后再试'}
     const controller = new AbortController()
-    generating = controller
+    const job = generate(provider, task, {signal: controller.signal})
+    const active = {
+      controller,
+      finished: job.then(
+        () => {},
+        () => {}
+      )
+    }
+    generating = active
     try {
-      const result = await generate(provider, task, {signal: controller.signal})
-      return {ok: true, data: result}
+      return {ok: true, data: await job}
     } catch (error) {
       return {ok: false, message: error.message}
     } finally {
-      if (generating === controller) generating = null
+      if (generating === active) generating = null
     }
   })
   handle(
@@ -333,9 +347,16 @@ async function createStudio() {
       }
     }
     if (running && !running.isDestroyed()) running.destroy()
+    if (generating) {
+      event.preventDefault()
+      win.hide()
+      cancelGeneration().then(() => {
+        if (!win.isDestroyed()) win.destroy()
+      })
+    }
   })
   win.on('closed', () => {
-    generating?.abort()
+    generating?.controller.abort()
     stopWatching?.()
     studio = null
   })

@@ -1,8 +1,18 @@
 import {revision} from './changes.js'
+import night from '../../examples/HelloWindow/night.plan.json' with {type: 'json'}
 import {ROOT} from '../../window/src/model.js'
 
 // These are local examples of the same reviewable protocol used by the agents.
+export async function matchesNightExample(source) {
+  return (
+    source.design.controls.length === 6 &&
+    source.design.window.text === '问候卡片' &&
+    (await revision(source)) === night.base
+  )
+}
+
 export async function samplePlan(source, kind, selected) {
+  if (kind === 'night') return JSON.stringify(night)
   const {design, code} = source
   const used = new Set([design.window, ...design.controls].map(node => node.name))
   function unique(seed) {

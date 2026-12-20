@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('studio', {
   installSkills: invoke('install-skills'),
   readProposal: invoke('read-proposal'),
   generate: invoke('generate'),
-  cancelGeneration: () => ipcRenderer.send('studio:cancel-generation'),
+  cancelGeneration: invoke('cancel-generation'),
   copyTask: invoke('copy-task'),
   save: invoke('save'),
   run: invoke('run'),

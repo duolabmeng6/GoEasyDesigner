@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "base": "219357f3a0ab3123e593",
+  "title": "换上星夜主题，增加计数清零",
+  "changes": [
+    {
+      "op": "set",
+      "name": "主窗口",
+      "props": {
+        "text": "星夜问候",
+        "theme": "dark",
+        "accent": "#7061E8",
+        "background": "#1C2033",
+        "height": 400
+      }
+    },
+    {
+      "op": "set",
+      "name": "山湖插图",
+      "props": {
+        "art": "night",
+        "height": 187
+      }
+    },
+    {
+      "op": "set",
+      "name": "标题",
+      "props": {
+        "text": "晚安，世界",
+        "y": 211
+      }
+    },
+    {
+      "op": "set",
+      "name": "问候内容",
+      "props": {
+        "y": 264
+      }
+    },
+    {
+      "op": "set",
+      "name": "发送按钮",
+      "props": {
+        "y": 264,
+        "icon": "star"
+      }
+    },
+    {
+      "op": "set",
+      "name": "弹窗开关",
+      "props": {
+        "y": 334
+      }
+    },
+    {
+      "op": "set",
+      "name": "次数标签",
+      "props": {
+        "x": 248,
+        "y": 334,
+        "width": 192,
+        "color": "#BBC0D9"
+      }
+    },
+    {
+      "op": "add",
+      "name": "清零按钮",
+      "type": "button",
+      "props": {
+        "x": 456,
+        "y": 332,
+        "width": 72,
+        "height": 32,
+        "text": "清零",
+        "variant": "secondary"
+      },
+      "events": {
+        "click": "清零按钮被单击"
+      }
+    }
+  ],
+  "append": "export function 清零按钮被单击(事件) {\n  次数 = 0\n  组件.次数标签.文本 = '已发送 0 次'\n}\n"
+}
