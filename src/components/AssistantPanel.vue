@@ -99,7 +99,7 @@
         </div>
         <template v-if="compose">
           <p v-if="!installed && ai.agents">
-            请安装并登录 {{ provider }} 命令行工具，然后点上方刷新。也可以先试本地示例。
+            请安装并登录 {{ provider }} 命令行工具，再点上方刷新。也可以使用已有的助手会话。
           </p>
           <p v-else>
             发送会把需求、{{ ai.revising ? '草稿设计和草稿' : '当前设计和' }} event.js 交给{{
@@ -127,6 +127,15 @@
             <Send :size="15" />
             发送给 {{ provider }}
             <kbd>{{ shortcut }}</kbd>
+          </button>
+          <button
+            v-if="!installed && ai.agents && !ai.revising"
+            class="assistant-retry"
+            :disabled="blocked"
+            @click="choose('skills')"
+          >
+            用项目技能继续
+            <ChevronRight :size="13" />
           </button>
         </template>
         <template v-else>
@@ -171,7 +180,18 @@
       </section>
       <div v-if="ai.error || (!compose && ai.warning)" class="assistant-error" role="alert">
         <CircleAlert :size="15" />
-        <span>{{ ai.error || ai.warning }}</span>
+        <div>
+          <span>{{ ai.error || ai.warning }}</span>
+          <button
+            v-if="compose && ai.request.trim() && !ai.revising"
+            class="assistant-retry"
+            :disabled="blocked"
+            @click="choose('skills')"
+          >
+            保留需求，改用项目技能
+            <ChevronRight :size="13" />
+          </button>
+        </div>
       </div>
       <p v-if="ai.revising">本次基于上次的方案继续修改。新的审阅页会列出相对原项目的全部改动。</p>
       <section v-else-if="compose" class="assistant-recipes">

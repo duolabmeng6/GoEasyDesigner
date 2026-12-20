@@ -97,8 +97,22 @@
   background: color-mix(in srgb, var(--danger) 9%, transparent);
   user-select: text;
 }
-.assistant-error svg {
+.assistant-error > svg {
   margin-top: 2px;
+  flex-shrink: 0;
+}
+.assistant-retry {
+  display: inline-flex;
+  align-items: center;
+  color: var(--blue);
+  gap: 2px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 22px;
+}
+.assistant-error .assistant-retry {
+  display: flex;
 }
 .assistant-form {
   margin: 16px 0 0;
@@ -192,6 +206,11 @@
   resize: vertical;
   min-height: 70px;
   max-height: 38vh;
+}
+.assistant-input textarea {
+  field-sizing: content;
+  min-height: 4lh;
+  max-height: min(10lh, 35vh);
 }
 .assistant-input textarea::placeholder {
   color: var(--muted);
@@ -378,7 +397,8 @@
     margin-top: 11px;
   }
   .assistant-input textarea {
-    height: 72px;
+    min-height: 72px;
+    max-height: min(7lh, 30vh);
   }
   .assistant-recipes,
   .assistant-folder {

@@ -84,6 +84,7 @@ async function buildPrompt(snapshot, request, ids) {
     'parent 在 props 外，填父容器名称，省略为主窗口。先添加父容器再加子项。x y width height 和 page 用整数，坐标在容器内，选项卡 y>=38，page 从 0 开始。避免遮挡、越界和过密。为新控件安排足够的空间，需要时调整主窗口。props 可设默认属性、坐标、page、hidden、disabled，窗口只能改默认属性和尺寸。颜色为 #rrggbb，theme 为 light/dark/system，variant 为 primary/secondary/plain/destructive，align 为 left/center/right，weight 为 400/500/600/700，icon 为 ""/send/plus/check/heart/star/share，art 为 morning/night/forest。',
     'events 的键按目录选择，值用导出函数名，null 表示解绑。edits 为精确替换的数组，每项 {"find":"仅出现一次的现有代码","replace":"替换后的代码"}。先替换再追加。append 为新增 JavaScript 源码字符串，例如 "export async function 问候按钮被单击(事件) { await 弹窗(\\u0027祖国 你好\\u0027) }"。保持原有导入和手写代码，不要重复导出。不能依赖 Node、外部包或网络。',
     '只用 api.js 中已导入的中文 API。窗口.标题、组件.控件名.文本/选中/值/数据/选项/左边/顶边/宽度/高度/禁用/可见/选中项，按控件属性使用。await 弹窗(内容,标题)、await 确认框(内容,标题)、关闭窗口()、输出(...内容)、取时间()。事件.值、事件.名称、事件.类型。',
+    '使用新版模板需要持久化时，先在 load 里 await 窗口.读取数据()，首次返回 null，保存 JSON 对象或数组用 await 窗口.保存数据(对象)。等待成功后再更新界面，处理失败。不要使用 localStorage。导出 CSV 用 await 窗口.导出表格(含表头的二维数组,文件名)，单元格用文本或数字，取消返回 false。',
     '控件目录 ' + JSON.stringify(catalog()),
     '当前项目 ' + JSON.stringify({base, design, code}),
     '用户需求 ' + JSON.stringify({selected, request: request.trim()})
@@ -165,7 +166,9 @@ function stop(child) {
 
 function failure(label, reason) {
   if (/auth|login|sign in|logged in|api.?key|401|unauthorized|登录/i.test(reason))
-    return label + ' 需要登录。请在终端完成登录，再重试。'
+    return label === 'Codex'
+      ? 'Codex 需要登录或登录已失效。请在终端运行 codex login，再重试。'
+      : label + ' 需要登录。请在终端完成登录，再重试。'
   if (/429|usage limit|rate limit|quota|billing/i.test(reason))
     return label + ' 的额度或请求次数受限，请稍后重试。'
   if (/unknown option|unexpected argument|unknown flag|unrecognized option/i.test(reason))

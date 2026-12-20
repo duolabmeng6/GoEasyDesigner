@@ -1,10 +1,11 @@
-const {BrowserWindow, dialog} = require('electron')
+const {app, BrowserWindow, dialog} = require('electron')
 const {randomUUID} = require('node:crypto')
 const path = require('node:path')
+const {dataFile, openData, exportTable} = require('./data.cjs')
 
 // Each application has its own in-memory session and sender-scoped IPC handlers.
 // Opening a project in the designer never imports its main process or event code.
-async function createProjectWindow(directory, design, {onClose, onLog} = {}) {
+async function createProjectWindow(directory, design, {onClose, onLog, applicationId} = {}) {
   const options = design.window
   const win = new BrowserWindow({
     title: options.text,
@@ -44,6 +45,10 @@ async function createProjectWindow(directory, design, {onClose, onLog} = {}) {
       if (event.senderFrame !== contents.mainFrame) throw new Error('仅主窗口可使用此接口')
       return fn(...args)
     })
+  const data = openData(dataFile(app.getPath('userData'), directory, applicationId))
+  handle('window:data-read', () => data.read())
+  handle('window:data-save', raw => data.save(raw))
+  handle('window:csv', (rows, name) => exportTable(dialog, win, rows, name))
   handle('window:design', () => design)
   handle('window:title', title => win.setTitle(String(title).slice(0, 200)))
   handle('window:close', () => {
@@ -65,7 +70,13 @@ async function createProjectWindow(directory, design, {onClose, onLog} = {}) {
     return result.response === 0
   })
   handle('window:log', text => onLog?.(String(text).slice(0, 3000)))
-  win.once('closed', () => onClose?.(win))
+  win.once('closed', () => {
+    try {
+      data.close()
+    } finally {
+      onClose?.(win)
+    }
+  })
   try {
     await win.loadFile(path.join(directory, 'index.html'))
     if (!win.isDestroyed()) win.show()

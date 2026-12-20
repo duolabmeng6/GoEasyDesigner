@@ -89,7 +89,7 @@
       <h2>中文 API</h2>
       <div class="side-scroll">
         <p>输入拼音首字母，从候选中选择。点击下方示例可插入光标所在位置。</p>
-        <button v-for="[name, example, info] in apiHelp" :key="name" @click="insert(example)">
+        <button v-for="[name, example, info] in help" :key="name" @click="insert(example)">
           <span>
             <b>{{ name }}</b>
             <kbd>{{ initials(name) }}</kbd>
@@ -147,7 +147,7 @@ import {linter, lintGutter, nextDiagnostic} from '@codemirror/lint'
 import {searchKeymap, openSearchPanel} from '@codemirror/search'
 import {tags} from '@lezer/highlight'
 import {controls, eventLabels} from '../../window/src/model.js'
-import {apiHelp, initials, parseCode, searchKeys, suggestions} from '../core/events.js'
+import {apiHelp, initials, parseCode, searchKeys, suggestions, windowCalls} from '../core/events.js'
 import {studioKey} from '../core/studio.js'
 import {isComposing} from '../../window/src/keyboard.js'
 import {handlerIndex} from '../core/handlers.js'
@@ -155,6 +155,10 @@ import RowList from './RowList.vue'
 import {typeIcons} from '../core/icons.js'
 
 const s = inject(studioKey)
+const help = [
+  ...apiHelp,
+  ...windowCalls.map(([name, sample, info]) => ['窗口.' + name, 'await 窗口.' + sample, info])
+]
 const container = ref()
 const line = ref(1)
 const column = ref(1)

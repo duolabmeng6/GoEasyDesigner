@@ -9,9 +9,11 @@ app
   .whenReady()
   .then(async () => {
     const design = validateDesign(JSON.parse(fs.readFileSync(path.join(__dirname, 'design.json'), 'utf8')))
+    const applicationId = app.isPackaged ? require('./package.json').dataId || app.getName() : undefined
     app.setName(design.window.text)
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
     mainWindow = await createProjectWindow(__dirname, design, {
+      applicationId,
       onClose: () => {
         mainWindow = null
       }

@@ -1,5 +1,6 @@
 const fsp = require('node:fs/promises')
 const fs = require('node:fs')
+const {randomUUID} = require('node:crypto')
 const path = require('node:path')
 const {newWindow} = require('../window/src/model.js')
 const {projectFiles, assistantFiles, checkName} = require('../window/package.cjs')
@@ -49,6 +50,7 @@ async function createProject(parent, name, snapshot) {
       if (file === 'package.json') {
         const pkg = JSON.parse(data)
         pkg.productName = name
+        pkg.dataId = randomUUID()
         data = JSON.stringify(pkg, null, 2) + '\n'
       }
       await fsp.writeFile(target, data, {flag: 'wx'})

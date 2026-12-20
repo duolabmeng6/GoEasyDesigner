@@ -8,6 +8,7 @@ const run = require('node:util').promisify(require('node:child_process').execFil
 const appFiles = [
   'main.cjs',
   'host.cjs',
+  'data.cjs',
   'preload.cjs',
   'index.html',
   'entry.js',
@@ -76,11 +77,28 @@ async function copyApplication(dir, dest, name) {
   for (const file of appFiles) {
     const source = path.join(dir, file)
     const target = path.join(dest, file)
-    if (!(await fsp.lstat(source)).isFile()) throw new Error('项目文件无效 ' + file)
+    const info = await fsp.lstat(source).catch(error => {
+      if (file === 'data.cjs' && error.code === 'ENOENT') return null
+      throw error
+    })
+    if (!info) {
+      // Early ElectronDesigner projects shipped without a data module.
+      const host = await fsp.readFile(path.join(dest, 'host.cjs'), 'utf8')
+      if (!host.includes('./data.cjs')) continue
+      throw new Error('项目缺少 data.cjs，请从同版本的模板恢复')
+    }
+    if (!info.isFile()) throw new Error('项目文件无效 ' + file)
     await fsp.mkdir(path.dirname(target), {recursive: true})
     await fsp.copyFile(source, target, fs.constants.COPYFILE_EXCL)
   }
+  const sourcePackage = path.join(dir, 'package.json')
+  const meta = await fsp.lstat(sourcePackage)
+  if (!meta.isFile() || meta.size > 1024 * 1024) throw new Error('项目文件无效 package.json')
+  const {dataId} = JSON.parse(await fsp.readFile(sourcePackage, 'utf8'))
+  if (dataId !== undefined && (typeof dataId !== 'string' || !/^[a-z0-9-]{1,80}$/iu.test(dataId)))
+    throw new Error('项目数据标识无效，请检查 package.json')
   const manifest = {
+    dataId,
     name: 'window-' + Buffer.from(name).toString('hex'),
     productName: name,
     version: '1.0.0',

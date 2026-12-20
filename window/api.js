@@ -1,6 +1,17 @@
 // Only this small API crosses the renderer boundary. No Node.js globals are exposed.
 export const 组件 = Object.create(null)
-export const 窗口 = {}
+export const 窗口 = {
+  async 读取数据() {
+    const raw = await window.窗口服务.读取数据()
+    return raw === null ? null : JSON.parse(raw)
+  },
+  async 保存数据(data) {
+    return window.窗口服务.保存数据(JSON.stringify(data))
+  },
+  async 导出表格(rows, name = '明细') {
+    return window.窗口服务.导出表格(rows, name)
+  }
+}
 export const 弹窗 = (内容, 标题 = '提示') => window.窗口服务.弹窗(内容, 标题)
 export const 确认框 = (内容, 标题 = '确认') => window.窗口服务.确认框(内容, 标题)
 export const 关闭窗口 = () => window.窗口服务.关闭()

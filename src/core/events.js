@@ -80,6 +80,12 @@ export const apiHelp = [
   ['事件', '事件.值', '本次输入或选中项的值']
 ]
 
+export const windowCalls = [
+  ['读取数据', '读取数据()', '读取本机存档，首次返回 null'],
+  ['保存数据', '保存数据(数据)', '先读取再保存，传入 JSON 对象或数组'],
+  ['导出表格', "导出表格(行数组, '明细')", '传入带表头的二维数组，取消返回 false']
+]
+
 const properties = {
   text: '文本',
   disabled: '禁用',
@@ -150,6 +156,8 @@ export function suggestions(design, before, query = '') {
     options = symbols(design).components
   } else if (before.endsWith('窗口.')) {
     options.push(candidate('标题', '标题', '当前窗口的标题'))
+    for (const [name, sample, info] of windowCalls)
+      options.push(candidate(name, sample, 'await 窗口.' + sample + ' · ' + info, 'function'))
   } else if (before.endsWith('事件.')) {
     for (const key of ['值', '名称', '类型', '标识']) options.push(candidate(key, key, '当前事件的' + key))
   } else if (!before.endsWith('.')) {

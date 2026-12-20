@@ -29,7 +29,7 @@ test('补全中的中文接口和每种控件的属性与实际运行窗口一�
     if (type !== ROOT) design.controls.push(makeControl(type, type, 0, 0))
   }
   api.连接窗口(design)
-  const windowProperties = suggestions(design, '窗口.').map(option => option.apply)
+  const windowProperties = suggestions(design, '窗口.').map(option => option.label)
   assert.deepEqual(
     windowProperties.sort(),
     Object.getOwnPropertyNames(api.窗口).sort(),
@@ -103,6 +103,9 @@ test('中文、拼音首字母和全拼支持 API、控件、属性和事件补�
   assert.deepEqual(apply('组件.按钮1.', 'wb'), ['文本'])
   assert.deepEqual(apply('组件.按钮1.', '选中'), [])
   assert.deepEqual(apply('窗口.', 'bt'), ['标题'])
+  assert.deepEqual(apply('await 窗口.', 'dqsj'), ['读取数据()'])
+  assert.deepEqual(apply('await 窗口.', 'bcsj'), ['保存数据(数据)'])
+  assert.deepEqual(apply('await 窗口.', 'dcbg'), ["导出表格(行数组, '明细')"])
   assert.deepEqual(apply('事件.', 'lx'), ['类型'])
   assert.deepEqual(apply('', 'anniu'), ['组件.按钮1'])
   assert.deepEqual(apply('', 'djan'), ['单击按钮'])
