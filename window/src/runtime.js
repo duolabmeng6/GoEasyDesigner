@@ -21,7 +21,18 @@ export function mountWindow(data, handlers, connect, report) {
     render: () => h(KitSurface, {design, parent: ROOT, onAction: dispatch})
   })
   app.config.errorHandler = report
-  app.mount('#app')
+  const root = document.getElementById('app')
+  const {width, height, resizable} = data.window
+  if (!resizable) {
+    // On a small desktop the OS reserves part of a fixed window for its
+    // frame. Fit the contents without shrinking the type below 85%.
+    function fit() {
+      root.style.zoom = String(Math.max(0.85, Math.min(1, innerWidth / width, innerHeight / height)))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+  }
+  app.mount(root)
   dispatch(design.window, 'load')
   window.addEventListener('beforeunload', () => dispatch(design.window, 'close'), {once: true})
 }

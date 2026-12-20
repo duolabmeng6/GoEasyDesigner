@@ -133,6 +133,7 @@
   --accent: #ff3b30;
 }
 .kit-surface .kit-button.plain {
+  padding-inline: 4px;
   background: transparent;
   color: var(--accent);
   box-shadow: none;

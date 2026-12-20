@@ -29,6 +29,52 @@ function ledger(page) {
   return {node, input, set, tap, segment, pick, row, text, ready, amount, edited}
 }
 
+async function checkLayout(page) {
+  const result = await page.evaluate(() => {
+    const root = document.documentElement
+    const clipped = [...document.querySelectorAll('.kit-button span')]
+      .filter(el => el.scrollWidth > el.clientWidth)
+      .map(el => el.textContent)
+    return {
+      clipped,
+      fits: root.scrollWidth <= root.clientWidth && root.scrollHeight <= root.clientHeight,
+      size: [innerWidth, innerHeight]
+    }
+  })
+  assert.deepEqual(result.clipped, [])
+  if (result.size[0] >= 871 && result.size[1] >= 561) assert.ok(result.fits, JSON.stringify(result))
+  return result
+}
+
+async function checkSmallDesktop(page) {
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    // Reproduce the Windows runner's 1024px desktop with a 16px frame,
+    // then constrain the height. Very small viewports must still scroll.
+    for (const [width, height] of [
+      [1008, 660],
+      [960, 600],
+      [800, 500]
+    ]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false
+      })
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+      const {size, fits} = await checkLayout(page)
+      assert.deepEqual(size, [width, height])
+      assert.equal(fits, width !== 800)
+      if (width === 1008) await screenshot(page, 'ledger-compact')
+    }
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride')
+    await cdp.detach()
+  }
+  console.log('通过  固定窗口适配小屏幕、保留极小屏滚动、中文按钮文字显示完整')
+}
+
 async function checkClose(app, child, studio) {
   const {set, input, text, edited} = ledger(child)
   await app.evaluate(({dialog}) => {
@@ -82,6 +128,7 @@ async function checkTemplate(app, page) {
   await ready()
   await text('空状态标题', '本月还没有账目')
   assert.equal(await node('导出').locator('button').isDisabled(), true)
+  await checkLayout(child)
   await screenshot(child, 'ledger-empty')
   await checkClose(app, child, page)
   console.log('通过  搜索不拦截关闭，未保存金额时停止或退出设计器默认继续编辑，恢复原值后取消保护')
@@ -250,7 +297,9 @@ async function checkRelease(binary) {
   const second = await launch()
   await second.text('笔数', '共 2 笔')
   await second.amount('5,480.10', '5,500.00', '19.90')
+  await checkLayout(second.page)
   await screenshot(second.page, 'ledger-standalone')
+  await checkSmallDesktop(second.page)
   await second.row('午餐').click()
   assert.equal(await second.edited(), false)
   await second.set('金额', '11.50')
