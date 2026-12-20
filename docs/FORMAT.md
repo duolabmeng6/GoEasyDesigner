@@ -13,6 +13,7 @@
 | `designer.plan.json` | 助手生成的可选待审方案。只匹配生成时的设计和事件版本 |
 | `api.js`、`entry.js` | 中文接口、事件模块加载和错误展示 |
 | `main.cjs`、`host.cjs`、`preload.cjs` | 应用入口、Electron 窗口和受限通信 |
+| `data.cjs` | 本机 SQLite 存档、写入版本检查、CSV 文件生成与导出 |
 | `src/`、`dist/` | Vue 控件源码、编译后的界面和依赖许可证 |
 | `package.json`、`pnpm-lock.yaml`、`vite.config.js`、`package.cjs` | 离开设计器后的开发和打包工具 |
 
@@ -20,7 +21,7 @@
 
 ## 文档版本 1
 
-根对象的 `format` 为 `electron-designer`，`version` 为数字 1。`window` 是唯一的根窗口，`controls` 是按显示顺序排列的控件数组。实际默认值以 [model.js](../window/src/model.js) 为准。可以查阅[空白窗口](../window/design.json)、[问候卡片](../examples/HelloWindow/design.json) 和[旅行清单](../examples/ControlsGallery/design.json)。
+根对象的 `format` 为 `electron-designer`，`version` 为数字 1。`window` 是唯一的根窗口，`controls` 是按显示顺序排列的控件数组。实际默认值以 [model.js](../window/src/model.js) 为准。可以查阅[空白窗口](../window/design.json)、[问候卡片](../examples/HelloWindow/design.json)、[旅行清单](../examples/ControlsGallery/design.json)和[一页账本](../examples/PageLedger/design.json)。
 
 - `id` 用来关联父子关系，在同一文档中唯一。根窗口固定使用 `window`。`name` 是代码中的控件名，必须是唯一的 JavaScript 标识符。
 - `parent` 指向根窗口、容器或选项卡。`x` 和 `y` 是相对于父级左上角的整数逻辑像素。`page` 从 0 开始，选项卡顶部预留 38 像素。其他父级下 `page` 为 0。
@@ -65,6 +66,10 @@ export async function 按钮1被单击(事件) {
 | `await 确认框(内容, 标题)` | 按“确定”返回 `true`，取消返回 `false` |
 | `输出(...内容)`、`取时间()` | 写入设计器运行日志，读取本地时间字符串 |
 | `关闭窗口()` | 请求关闭当前项目窗口 |
+| `await 窗口.读取数据()` | 读取当前窗口的本机存档。首次使用返回 `null`，成功后记住存档版本 |
+| `await 窗口.保存数据(数据)` | 先读取，再提交可序列化为 JSON 的对象或数组。成功返回 `true`。每份存档最多 8 MiB |
+| `窗口.有未保存内容` | 设为 `true` 后，关窗、停止试运行或退出设计器会询问是否放弃。保存成功、恢复原值或主动放弃时设回 `false` |
+| `await 窗口.导出表格(行, '明细')` | 打开系统保存框。传含表头、各行等长的二维数组，单元格为字符串或有限数字。成功返回 `true`，取消返回 `false` |
 
 `事件.名称` 和 `事件.标识` 指向触发事件的控件，`事件.类型` 是下表中的内部键。`事件.值` 可能是文本、布尔状态、当前数值、列表项或表格行。没有附加数据的事件，例如按钮单击，值为 `undefined`。
 
@@ -78,3 +83,11 @@ export async function 按钮1被单击(事件) {
 | 表格、树形框、菜单、工具栏 | 选中项改变 `select` | 被单击 `click` |
 
 双击生成的名称由控件名称和中文事件名组成。绑定可以指向别的函数，多个控件也可共用同一个函数。设计器通过解析语法树识别本模块内声明并导出的函数、函数表达式、箭头函数和具名导出别名。通过其他模块再次导出的函数不会出现在绑定候选中。自动生成只追加源码，取消绑定不会删除函数。
+
+## 运行数据与导出
+
+主进程的 [data.cjs](../window/data.cjs) 负责路径选择、长度检查和原子写入。渲染进程没有通用文件接口。试运行存档位于设计器的用户数据目录下，按项目真实路径区分，子目录为 `WindowData/projects`。独立程序按自身用户数据目录和 `package.json` 的 `dataId` 区分，子目录为 `WindowData/apps`。新建项目或另存副本会分配新的标识。存档为本机明文，不进入交付包。[一页账本](LEDGER.md#账目在哪里)列有默认位置和备份方法。
+
+写入时 SQLite 核对该窗口上次成功读取或提交的版本。另一个窗口先提交后，旧版本的保存会抛出异常。保留输入并重新读取，再由用户核对如何处理差异。读取失败、内容损坏或初次读取尚未完成时，避免用空对象覆盖。窗口关闭前的异步事件没有完成保证，需在用户点击保存时等待写入成功。
+
+导出使用带 BOM 的 UTF-8 CSV，行以 CRLF 分隔。默认文件名为 `明细.csv`，名称正文可用 1 至 64 个文字、数字、空格、短横线和下划线。前导公式符号按文本转义，负金额请传数字。CSV 大小上限为 16 MiB。应用只写入用户在系统对话框中确认的 `.csv` 目标。

@@ -25,5 +25,6 @@
 
 - 变更模板依赖后执行 `pnpm --dir window install --lockfile-only`。用 `node scripts/demo.mjs <仓库外的父目录> <新项目名>` 生成项目，在新目录执行 `pnpm install --frozen-lockfile` 和 `pnpm run package`。移出产物再独立启动。
 - [桌面验收](docs/VERIFICATION.md)覆盖从拖入按钮、双击写事件到独立启动的完整流程。无显示器的 Linux 主机可在打包后使用 `xvfb-run -a -s '-screen 0 1536x1016x24' dbus-run-session -- pnpm run test:packaged`，系统依赖见[工作流](.github/workflows/electron-desktop.yml)。
+- 运行 `pnpm run package:all`、`pnpm run archive` 和 `pnpm run test:archives`，核对从 ZIP 解压后的三款程序。归档必须保留中文目录、隐藏技能和 macOS 符号链接。更新账本时保留独立版的 `dataId`，验证旧数据可读、新项目隔离、存档冲突不会覆盖和未保存输入的关闭保护。不得将实测账目或登录信息打进应用。
 - 更换图标时修改 `assets/*.svg`，安装 Inkscape 和 ImageMagick 后执行 `pnpm run icons`。
 - 可执行包、录屏、用户项目和本机配置保存在仓库外。公开发布、证书签名、版本标签和合并需另行决定。

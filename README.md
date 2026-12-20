@@ -38,11 +38,18 @@ export async function 按钮1被单击(事件) {
 
 完整流程、冲突处理和使用限制见[协作指南](docs/AI.md)。设计器无需登录即可使用可视化编辑、本地示例和打包功能。
 
-## 两个可编辑的例子
+## 从空白窗口到一页账本
+
+[一页账本](docs/LEDGER.md)从一个没有控件的窗口开始。Codex 通过项目技能设计了 54 个控件、26 处事件绑定、中文事件代码和图标。试用时发现未保存的金额会随窗口关闭丢失，第二轮方案补上了草稿保护。现在可以在“新建项目”里选择“一页账本”，双击“保存账目”查看完整代码。
+
+![独立启动的一页账本，显示三笔收支与结余](docs/screens/ledger.png)
+
+## 可编辑的示例
 
 | 新建模板 | 可以试什么 |
 | --- | --- |
 | 问候卡片 | 修改问候语，点击“发送问候”或在输入框按回车。每触发一次就更新计数。关闭“显示弹窗”之后仍会计数 |
+| [一页账本](docs/LEDGER.md) | 记收支、改金额、按月查账，导出筛选结果。试运行与独立应用分别存档，打包不会携带账目 |
 | 旅行清单 | 选择城市，筛选行程，编辑表格对应的详情。用工具栏新增、菜单复制或移除行程，再到偏好页切换出行方式。示例展示全部 18 种控件，编辑内容只保留在当次运行中 |
 
 ![独立运行的旅行清单](docs/screens/gallery.png)
@@ -65,9 +72,12 @@ pnpm run dev
 | `pnpm run bench --rounds 5` | 构建当前版，在隔离目录测量小、中、大项目和万行数据窗口 |
 | `pnpm run bench:compare --baseline ../ed-before` | 顺序执行两个已构建版本，输出原始样本和离线[性能报告](docs/PERFORMANCE.md) |
 | `pnpm run demo` | 将可编辑的独立问候项目生成到 `out/HelloWindow`，同名目录已存在时退出并保留内容 |
+| `pnpm run ledger` | 在 `out/一页账本` 生成可编辑项目，包含控件源码、项目技能和锁文件 |
+| `pnpm run package:ledger` | 在 `release/` 打包本机独立版一页账本 |
 | `pnpm run package:all` | 在 `release/` 中打包当前系统的设计器和独立示例 |
 | `pnpm run test:packaged` | 启动整包并测试新建、保存重开、运行停止、离线打包与独立启动 |
-| `pnpm run archive` | 将本机版本归档到 `release/archives/`，写出 SHA-256 清单 |
+| `pnpm run archive` | 将设计器、HelloWindow 和一页账本归档到 `release/archives/`，写出 SHA-256 清单 |
+| `pnpm run test:archives` | 校验这三个 ZIP，在临时目录中解压并运行完整桌面测试 |
 
 提交到本分支时，工作流会在不同系统上构建和测试。可从 [Electron desktop](https://github.com/duolabmeng6/GoEasyDesigner/actions/workflows/electron-desktop.yml?query=branch%3AElectronDesigner) 查看各次运行及其归档。开发构建没有 Developer ID 公证或 Windows 发布者签名。请先阅读[平台验证说明](docs/VERIFICATION.md)。
 
