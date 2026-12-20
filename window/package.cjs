@@ -24,6 +24,13 @@ const appFiles = [
 const projectFiles = [
   ...appFiles,
   'package.cjs',
+  'files.cjs',
+  'designer.cjs',
+  'tools/engine.mjs',
+  'tools/THIRD_PARTY.md',
+  'ASSISTANT.md',
+  '.agents/skills/electron-designer/SKILL.md',
+  '.claude/skills/electron-designer/SKILL.md',
   'package.json',
   'pnpm-lock.yaml',
   'vite.config.js',

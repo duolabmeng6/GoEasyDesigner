@@ -45,7 +45,7 @@ const boundaries = {
 }
 
 export default [
-  {ignores: ['**/dist/**', '**/out/**', 'release/**', 'coverage/**', 'test-results/**']},
+  {ignores: ['**/dist/**', 'window/tools/**', '**/out/**', 'release/**', 'coverage/**', 'test-results/**']},
   js.configs.recommended,
   ...vue.configs['flat/essential'],
   {

@@ -16,7 +16,7 @@
     "dev": "pnpm run build && electron .",
     "icons": "node scripts/icons.mjs",
     "start": "electron .",
-    "build:window": "vite build --config window/vite.config.js",
+    "build:window": "vite build --config window/vite.config.js && node scripts/build-assistant.mjs",
     "build": "pnpm run build:window && vite build",
     "lint": "eslint desktop src window examples scripts tests vite.config.js --max-warnings 0",
     "test": "pnpm run build:window && node --test tests/*.test.js",

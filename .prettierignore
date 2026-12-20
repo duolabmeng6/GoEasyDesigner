@@ -1,4 +1,5 @@
 **/dist/
+window/tools/
 **/out/
 release/
 node_modules/
