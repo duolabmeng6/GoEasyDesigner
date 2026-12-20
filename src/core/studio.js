@@ -351,7 +351,7 @@ export function createStudio(bridge) {
       s.zoom = clamp(Math.round(value * 100) / 100, 0.15, 2.5)
     }
   }
-  function load(result, {restore = false} = {}) {
+  function load(result, {restore = false, keepSelection = false} = {}) {
     if (!result) return
     s.ai.reset(restore)
     const {json, ...project} = result
@@ -365,7 +365,7 @@ export function createStudio(bridge) {
     s.buildResult = null
     s.preview = restore && s.mode === 'preview' ? copy(toRaw(s.design)) : null
     historyState()
-    s.ids = [get(id) ? id : ROOT]
+    if (!keepSelection) s.ids = [get(id) ? id : ROOT]
     if (!restore) {
       s.mode = 'design'
       s.sidebar = 'library'
@@ -423,7 +423,8 @@ export function createStudio(bridge) {
         modal.template,
         modal.template === 'copy' ? snapshot() : null
       )
-      load(result, {restore: modal.template === 'copy'})
+      const isCopy = modal.template === 'copy'
+      load(result, {restore: isCopy, keepSelection: isCopy})
       finishModal(true)
       message('已创建 ' + s.name)
     } catch (error) {

@@ -1,5 +1,6 @@
-import {reactive, markRaw, nextTick, shallowReactive} from 'vue'
-import {parsePlan, prepareChange} from './changes.js'
+import {reactive, markRaw, nextTick, shallowReactive, toRaw} from 'vue'
+import {parsePlan, prepareChange, revision} from './changes.js'
+import {skillTask} from './task.js'
 import {externalReview, reviewRecord} from './merge.js'
 import {samplePlan} from './recipes.js'
 
@@ -11,6 +12,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     provider: localStorage.getItem('agent') === 'claude' ? 'claude' : 'codex',
     request: '',
     includeSelection: true,
+    copiedTask: null,
     agents: null,
     skills: false,
     warning: '',
@@ -34,8 +36,9 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     ai.warning = ''
     ai.error = ''
     ai.agents = null
-    ai.includeSelection = true
+    ai.copiedTask = null
     if (!keepDraft) {
+      ai.includeSelection = true
       ai.view = 'compose'
       ai.request = ''
     }
@@ -60,6 +63,7 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
 
   function toggle(force = !ai.open) {
     if (s.mode === 'preview' && force) s.setMode('design')
+    if (!force) ai.copiedTask = null
     ai.open = force
     if (ai.open) refresh(false)
   }
@@ -264,9 +268,8 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
     flush()
     const provider = ai.provider
     const request = ai.request.trim()
-    const names = selected()
-      .slice(0, 12)
-      .map(n => n.name)
+    const selection = selected()
+    ai.copiedTask = null
     if (!request) return
     if (!s.dir || s.dirty || s.external) {
       if (!(await save(false, true))) return
@@ -285,22 +288,26 @@ export function createAssistant(s, bridge, {snapshot, save, adopt, commit}) {
       ai.error = ai.warning || '请先添加项目技能，再复制任务。'
       return
     }
-    const skill = (provider === 'codex' ? '$' : '/') + 'electron-designer'
-    const scope = names.length ? '当前选区为 ' + names.join('、') + '。' : ''
-    const text =
-      skill +
-      ' ' +
-      request +
-      '\n' +
-      scope +
-      '请检查当前项目，用 node designer.cjs preview 验证并用 node designer.cjs render 查看布局，再用 node designer.cjs propose 生成审阅方案。保留手写代码，暂不写回原文件。'
+    const id = session
+    ai.busy = '复制任务'
+    ai.error = ''
+    let text = ''
     try {
+      const design = toRaw(s.design)
+      const base = await revision({design, code: s.code})
+      if (id !== session) return
+      if (s.dirty || s.external) throw new Error('项目已有新改动，请核对后重新复制。')
+      text = skillTask(provider, request, base, design, selection)
       await bridge.copyTask(text)
-      ai.error = ''
-      ai.view = 'skills'
+      if (id !== session) return
+      ai.copiedTask = {text, ok: true}
       s.message('任务已复制，请在项目目录的 ' + (provider === 'codex' ? 'Codex' : 'Claude Code') + ' 中粘贴')
     } catch (error) {
-      ai.error = error.message
+      if (id !== session) return
+      if (text) ai.copiedTask = {text, ok: false}
+      ai.error = text ? '无法写入剪贴板，请手动复制任务。' + error.message : error.message
+    } finally {
+      if (id === session) ai.busy = ''
     }
   }
 

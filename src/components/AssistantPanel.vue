@@ -131,9 +131,9 @@
         </template>
         <template v-else>
           <p>
-            在项目目录打开 {{ provider }}，粘贴带有
+            在项目目录启动 {{ provider }}，把带有
             <code>{{ skill }}</code>
-            的任务。工具会生成一份待审阅方案。
+            的任务粘贴到对话框。
           </p>
           <button
             v-if="s.dir && !ai.skills"
@@ -154,6 +154,19 @@
             <Copy :size="15" />
             {{ s.dir && !s.dirty && !s.external ? '复制任务' : '保存并复制任务' }}
           </button>
+          <details v-if="ai.copiedTask" class="assistant-task" :open="!ai.copiedTask.ok">
+            <summary>
+              {{ ai.copiedTask.ok ? '任务已复制，查看内容' : '手动复制任务' }}
+            </summary>
+            <textarea
+              aria-label="任务内容"
+              rows="6"
+              readonly
+              spellcheck="false"
+              :value="ai.copiedTask.text"
+              @focus="$event.target.select()"
+            ></textarea>
+          </details>
         </template>
       </section>
       <div v-if="ai.error || (!compose && ai.warning)" class="assistant-error" role="alert">
@@ -355,6 +368,13 @@ watch(
     if (enabled) input.value.focus()
   },
   {flush: 'post'}
+)
+watch(
+  () => [ai.provider, ai.request, ai.includeSelection, s.ids, s.dirty, s.external],
+  () => {
+    if (ai.copiedTask && !ai.copiedTask.ok) ai.error = ''
+    ai.copiedTask = null
+  }
 )
 onMounted(() => input.value.focus({preventScroll: true}))
 </script>

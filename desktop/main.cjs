@@ -170,7 +170,7 @@ function bindWorkspace(win) {
   handle('read-proposal', () => readProposal(ensureProject()))
   handle('copy-task', text => {
     if (typeof text !== 'string' || text.length > 12000) throw new Error('复制内容过长')
-    clipboard.writeText(text)
+    return clipboard.writeText(text)
   })
   handle('compare', async () => {
     const current = ensureProject()

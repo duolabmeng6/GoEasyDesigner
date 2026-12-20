@@ -15,6 +15,25 @@ import {
 import {createProject, initialData, openProject} from '../desktop/projects.cjs'
 import {newWindow, controls, makeControl} from '../window/src/model.js'
 import {projectFiles, appFiles} from '../window/package.cjs'
+import {skillTask} from '../src/assistant/task.js'
+
+test('技能任务保留超过 12 项的选区，长名称回退到有版本约束的完整索引区间', () => {
+  const design = newWindow()
+  design.controls = Array.from({length: 2000}, (_, i) => ({id: String(i), name: '控件' + i}))
+  const text = skillTask('codex', '调整布局', 'a1', design, design.controls.slice(0, 15))
+  assert.ok(text.startsWith('$electron-designer 调整布局'))
+  assert.ok(text.includes('控件13、控件14。'))
+  assert.ok(!text.includes('控件15'))
+  for (const item of design.controls) item.name = item.name.repeat(20)
+  const selection = design.controls.filter((_, index) => index % 2 === 0 || index < 6)
+  const task = skillTask('claude', '改'.repeat(5000), 'a2', design, selection)
+  assert.ok(task.startsWith('/electron-designer '))
+  assert.ok(task.includes('base 为 a2'))
+  assert.ok(task.includes('0-6,8,10,12,14,16'))
+  assert.ok(task.includes('1996,1998。'))
+  assert.ok(task.length < 12000)
+  assert.ok(!skillTask('claude', '整个窗口', 'a3', design, [design.window]).includes('选区'))
+})
 
 const code = "import {弹窗, 组件} from './api.js'\r\n// 手写代码\r\n"
 const app = () => ({design: newWindow(), code})

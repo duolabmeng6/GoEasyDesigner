@@ -135,7 +135,8 @@ try {
   const {app, page} = await test.launch({binary: process.env.ED_DESIGNER})
   await app.evaluate(({clipboard}) => {
     // Exercise the IPC path without touching the user's actual clipboard.
-    clipboard.writeText = text => {
+    clipboard.writeText = async text => {
+      if (globalThis.rejectCopy) throw new Error('剪贴板占用')
       globalThis.taskText = text
     }
   })
@@ -172,6 +173,40 @@ try {
   await node('清零按钮').waitFor()
   await button('撤销').click()
   await dirty.waitFor({state: 'detached'})
+  await node('发送按钮').click()
+  await node('问候内容').click({modifiers: ['Shift']})
+  await tool.click()
+  await button('项目技能').click()
+  await provider.selectOption('codex')
+  await prompt.fill('调整选中控件')
+  await app.evaluate(() => {
+    globalThis.rejectCopy = true
+  })
+  await page.getByTestId('ai-handoff').click()
+  await page.getByTestId('project-name').fill('首次交接')
+  await page.locator('.folder-picker').click()
+  await page.getByTestId('create-project').click()
+  await page.getByText(/无法写入剪贴板/).waitFor()
+  const taskArea = page.getByLabel('任务内容')
+  await taskArea.waitFor()
+  const text = await taskArea.inputValue()
+  const base = JSON.parse(
+    execFileSync(process.execPath, ['designer.cjs', 'inspect'], {
+      cwd: join(test.projects, '首次交接'),
+      encoding: 'utf8'
+    })
+  ).base
+  assert.ok(text.includes('base 为 ' + base))
+  assert.ok(text.includes('当前选区为 发送按钮、问候内容。'), text)
+  await app.evaluate(() => {
+    globalThis.rejectCopy = false
+  })
+  await page.getByTestId('ai-handoff').click()
+  await page.getByText('任务已复制，查看内容').click()
+  assert.equal(await taskArea.inputValue(), text)
+  assert.equal(await app.evaluate(() => globalThis.taskText), text)
+  console.log('通过  首次保存交接、核对技能任务版本、剪贴板异步失败后手动复制及重试')
+  await screenshot(page, 'assistant-task')
   await configureProjects(page, name)
   const initial = await read()
   await button('用 AI 设计').click()
