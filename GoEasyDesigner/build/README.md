@@ -25,3 +25,7 @@ Run **Desktop builds** manually on `main` with a `vX.Y.Z` version to build witho
 Keep Wails tags in the `vX.Y.Z` series. The existing updater expects `GoEasyDesigner.exe` and `GoEasyDesigner_MacOS.zip`. The browser uses `GoEasyDesigner-vX.Y.Z.dmg`. Publish Electron builds under `electron-vX.Y.Z` on `ElectronDesigner` and keep the stable Wails release as the repository default. Verify checksums and tag targets before publishing.
 
 See [migration and acceptance notes](../VERIFICATION.md) for the browser export and Linux desktop test.
+
+### Attach verified builds to an existing draft
+
+Use the manual **Stage desktop release** workflow on `main` after a successful **Desktop builds** or **Electron desktop** run. Create the corresponding release as a draft targeting that run's full commit SHA. Supply the numeric run and draft IDs. The workflow verifies the branch, workflow, source commit and artifact digests, uploads the expected packages and `SHA256SUMS.txt`, then checks the uploaded digests. Repeating the same run skips matching assets. It does not replace mismatched files or publish the draft. Review the release notes, the download links and the default release before publishing.

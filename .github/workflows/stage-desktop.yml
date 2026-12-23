@@ -1,0 +1,37 @@
+name: Stage desktop release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Desktop builds or Electron desktop run ID
+        required: true
+        type: string
+      draft_id:
+        description: Existing GitHub release draft ID targeting the build commit
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: desktop-draft-${{ inputs.draft_id }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify build provenance and attach packages to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.run_id }}
+          DRAFT_ID: ${{ inputs.draft_id }}
+        run: python3 .github/scripts/stage_desktop.py
