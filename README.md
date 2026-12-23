@@ -106,7 +106,9 @@ See the [repository conventions](CONTRIBUTING.md) and [platform verification not
 
 ### Download GoEasyDesigner
 
-Download the latest version: https://github.com/duolabmeng6/GoEasyDesigner/releases
+[Wails downloads](https://github.com/duolabmeng6/GoEasyDesigner/releases/latest) · [Node.js / Electron downloads](https://github.com/duolabmeng6/GoEasyDesigner/releases/tag/electron-v1.0.0) · [ElectronDesigner source](https://github.com/duolabmeng6/GoEasyDesigner/tree/ElectronDesigner)
+
+Choose Wails for projects created with this branch. The Electron edition has its own project format and event API, with visual editing, AI project skills and the One Page Ledger example.
 
 Interface design file location:
 

@@ -76,5 +76,5 @@ jobs:
           #prerelease: true # 预发布 别人可以看到 版本号会继续加
           tag: ${{ env.version }} # 版本号 v0.1.0
           body: ${{ env.body }}
-          artifacts: "macOS/*.zip,macOS/*.dmg,Windows/*.exe,Linux/GoEasyDesigner"
+          artifacts: "macOS/*.zip,macOS/*.dmg,Windows/*.exe,Linux/GoEasyDesigner,Linux/*.tar.gz"
 

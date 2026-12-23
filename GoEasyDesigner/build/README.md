@@ -12,14 +12,16 @@ wails3 task run
 
 ## Release packages
 
-From a native platform shell with Bash and the frontend built, run `bash build/package.sh v0.0.1`. Replace the example version with the release tag. The script sets the Go version variable in `mymodel` and writes to `build/bin`.
+From a native platform shell with Bash and the frontend built, run `bash build/package.sh v0.6.0`. Replace the example version with the release tag. The script sets the Go version variable in `mymodel` and writes to `build/bin`.
 
 | Host | Package |
 | --- | --- |
-| Linux | GoEasyDesigner executable linked with GTK 3 and WebKitGTK 4.1 |
+| Linux | GoEasyDesigner executable linked with GTK 3 and WebKitGTK 4.1 and a tar.gz preserving its executable bit |
 | Windows | GoEasyDesigner.exe with the manifest and icon from build/windows. Requires the WebView2 runtime |
-| macOS | GoEasyDesigner.app, GoEasyDesigner_MacOS.zip and a versioned disk image. The ad hoc signature is for local use. Developer ID signing and notarization are separate steps |
+| macOS | Universal (arm64 and x86_64) GoEasyDesigner.app, GoEasyDesigner_MacOS.zip and a versioned disk image. The ad hoc signature is for local use. Developer ID signing and notarization are separate steps |
 
-The Desktop builds workflow runs the platform matrix, tests and packaging. The release workflow reuses the matrix for matching pushes and manual dispatches. The latest commit message must contain `发布`. CI-created artifacts require verification on their target operating systems. No release is needed for local tests.
+Run **Desktop builds** manually on `main` with a `vX.Y.Z` version to build without publishing. The workflow runs the checks on each platform, packages the designer and exercises the packaged `--create-demo` command. macOS combines slices with `lipo`, checks the local signature and verifies the disk image. The separate automatic release workflow requires `发布` in the commit message.
+
+Keep Wails tags in the `vX.Y.Z` series. The existing updater expects `GoEasyDesigner.exe` and `GoEasyDesigner_MacOS.zip`. The browser uses `GoEasyDesigner-vX.Y.Z.dmg`. Publish Electron builds under `electron-vX.Y.Z` on `ElectronDesigner` and keep the stable Wails release as the repository default. Verify checksums and tag targets before publishing.
 
 See [migration and acceptance notes](../VERIFICATION.md) for the browser export and Linux desktop test.

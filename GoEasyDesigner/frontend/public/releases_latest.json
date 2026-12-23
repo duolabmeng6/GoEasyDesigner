@@ -1,5 +1,26 @@
 [
   {
+    "tag_name": "v0.6.0",
+    "assets": [
+      {
+        "name": "GoEasyDesigner.exe",
+        "browser_download_url": "https://github.com/duolabmeng6/GoEasyDesigner/releases/download/v0.6.0/GoEasyDesigner.exe"
+      },
+      {
+        "name": "GoEasyDesigner-v0.6.0.dmg",
+        "browser_download_url": "https://github.com/duolabmeng6/GoEasyDesigner/releases/download/v0.6.0/GoEasyDesigner-v0.6.0.dmg"
+      },
+      {
+        "name": "GoEasyDesigner_MacOS.zip",
+        "browser_download_url": "https://github.com/duolabmeng6/GoEasyDesigner/releases/download/v0.6.0/GoEasyDesigner_MacOS.zip"
+      },
+      {
+        "name": "GoEasyDesigner-linux-amd64.tar.gz",
+        "browser_download_url": "https://github.com/duolabmeng6/GoEasyDesigner/releases/download/v0.6.0/GoEasyDesigner-linux-amd64.tar.gz"
+      }
+    ]
+  },
+  {
     "url": "https://api.github.com/repos/duolabmeng6/GoEasyDesigner/releases/126361665",
     "assets_url": "https://api.github.com/repos/duolabmeng6/GoEasyDesigner/releases/126361665/assets",
     "upload_url": "https://uploads.github.com/repos/duolabmeng6/GoEasyDesigner/releases/126361665/assets{?name,label}",

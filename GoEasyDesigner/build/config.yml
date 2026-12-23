@@ -3,7 +3,7 @@ info:
   productName: GoEasyDesigner
   companyName: duolabmeng6
   productIdentifier: com.wails.GoEasyDesigner
-  version: "0.0.1"
+  version: "0.6.0"
 dev_mode:
   root_path: .
   log_level: warn

@@ -318,6 +318,7 @@ import {Help, Key, Switch} from "@element-plus/icons-vue";
 import {appAction} from '@/action/app.js';
 
 import {E取配置信息} from "@/desktop.js";
+import {findWailsRelease} from "./core/releases.js";
 import {useI18n} from "vue-i18n";
 import DraggableDivider from "./components/designer/public/DraggableDivider.vue";
 import {ChevronDownIcon} from "tdesign-icons-vue-next";
@@ -350,20 +351,13 @@ const onclickLanguageHandle = async (item) => {
 
 
 function 版本号自动检测() {
-  function 版本信息(releases_latest) {
-    for (const asset of releases_latest[0].assets) {
-      // console.log(asset.name)
-      // console.log(asset.browser_download_url)
-      if (asset.name.includes(".exe")) {
-        store.window下载地址 = asset.browser_download_url
-      }
-      if (asset.name.includes(".dmg")) {
-        store.mac下载地址 = asset.browser_download_url
-      }
-
-    }
-    store.版本号 = releases_latest[0].tag_name
-    store.releases_latest = releases_latest
+  function 版本信息(releases) {
+    const release = findWailsRelease(releases)
+    if (!release) return
+    store.window下载地址 = release.windows
+    store.mac下载地址 = release.mac
+    store.版本号 = release.version
+    store.releases_latest = releases
   }
 
   if (!store.客户端模式) {

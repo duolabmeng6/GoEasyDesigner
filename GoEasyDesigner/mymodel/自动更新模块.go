@@ -4,8 +4,6 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"github.com/duolabmeng6/goefun/ecore"
-	"github.com/ncruces/zenity"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +13,10 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/duolabmeng6/goefun/ecore"
+	"github.com/ncruces/zenity"
+	"golang.org/x/mod/semver"
 )
 
 var 应用名称 = "GoEasyDesigner"
@@ -103,86 +105,54 @@ type ReleaseInfo struct {
 }
 
 func E获取Github仓库Releases版本和更新内容() *ReleaseInfo {
-	//owner := "duolabmeng6"   // GitHub 仓库的所有者
-	//repo := "GoEasyDesigner" // GitHub 仓库的名称
-	var urls []string
-	_url := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases", owner, repo)
-	urls = append(urls, _url)
-	//_url = fmt.Sprintf("https://go.kenhong.com/releases_latest.json")
-	//urls = append(urls, _url)
-	// 访问urls中的内容 如果第一个访问失败了 就继续下一个
-	var resp *http.Response
-	var err error
-	for _, url := range urls {
-		resp, err = http.Get(url)
-		if err == nil {
-			if resp.StatusCode != http.StatusOK {
-				fmt.Println("请求失败:", resp.Status, url)
-				continue
-			}
-			break
-		}
-		fmt.Println("请求失败:", err)
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases", owner, repo)
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return nil
 	}
 	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		fmt.Println("读取响应失败:", err)
+	if resp.StatusCode != http.StatusOK {
 		return nil
 	}
-	//var err error
-	//body := ecore.E读入文件("/Users/ll/Desktop/goproject/v3fanyi/mymodel/githubdata.json")
-
 	var releases GithubJSONData
-
-	err = json.Unmarshal(body, &releases)
-	if err != nil {
-		fmt.Println("解析响应失败:", err)
+	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
 		return nil
 	}
-	if len(releases) < 0 {
-		return nil
-	}
+	return latestWailsRelease(releases)
+}
 
-	//latestRelease := releases[0]
-	//version := latestRelease.TagName
-	//fmt.Println("最新的 Release 版本号:", version)
-	//fmt.Println("最新的 Release 版本号:", latestRelease.Body)
-	//// 循环获取 文件名和下载地址
-	//for _, asset := range latestRelease.Assets {
-	//	fmt.Println(asset.Name, asset.BrowserDownloadURL)
-	//}
-
-	latestRelease := releases[0]
-	version := latestRelease.TagName
-	downloadURLs := make([]string, 0)
-	macDownloadURL := ""
-	winDownloadURL := ""
-
-	// 获取文件名和下载地址
-	for _, asset := range latestRelease.Assets {
-		downloadURLs = append(downloadURLs, asset.BrowserDownloadURL)
-		//查找文本是否包含  macos.zip 和 .exe 不区分大小写
-		if strings.Contains(strings.ToLower(asset.Name), "macos.zip") {
-			macDownloadURL = asset.BrowserDownloadURL
+// ElectronDesigner publishes to the same repository. Only a complete stable
+// Wails release is a valid update, regardless of the order returned by GitHub.
+func latestWailsRelease(releases GithubJSONData) *ReleaseInfo {
+	var latest *ReleaseInfo
+	for i := range releases {
+		r := &releases[i]
+		if r.Draft || r.Prerelease || !semver.IsValid(r.TagName) || semver.Prerelease(r.TagName) != "" {
+			continue
 		}
-		if strings.Contains(strings.ToLower(asset.Name), ".exe") {
-			winDownloadURL = asset.BrowserDownloadURL
+		if latest != nil && semver.Compare(r.TagName, latest.Version) <= 0 {
+			continue
 		}
-
+		info := &ReleaseInfo{
+			Version:     r.TagName,
+			Changelog:   r.Body,
+			ReleaseTime: r.PublishedAt.Local().Format("2006-01-02 15:04:05"),
+		}
+		for _, asset := range r.Assets {
+			info.DownloadURLs = append(info.DownloadURLs, asset.BrowserDownloadURL)
+			switch asset.Name {
+			case "GoEasyDesigner_MacOS.zip":
+				info.MacDownloadURL = asset.BrowserDownloadURL
+			case "GoEasyDesigner.exe":
+				info.WinDownloadURL = asset.BrowserDownloadURL
+			}
+		}
+		if info.MacDownloadURL != "" && info.WinDownloadURL != "" {
+			latest = info
+		}
 	}
-
-	releaseInfo := &ReleaseInfo{
-		Version:        version,
-		DownloadURLs:   downloadURLs,
-		MacDownloadURL: macDownloadURL,
-		WinDownloadURL: winDownloadURL,
-		Changelog:      latestRelease.Body,
-		ReleaseTime:    ecore.E到时间(latestRelease.CreatedAt.String()).E时间到文本("Y-m-d H:i:s"),
-	}
-
-	return releaseInfo
+	return latest
 }
 
 func E下载带进度回调(下载地址 string, 文件保存路径 string, fc func(进度 float64)) error {
@@ -499,9 +469,11 @@ func E检查更新_Mac() {
 
 	下载文件夹路径 := E取用户下载文件夹路径()
 	info := E获取Github仓库Releases版本和更新内容()
-	println(info.MacDownloadURL)
-	println(下载文件夹路径)
-	if info.Version == Version {
+	if info == nil {
+		zenity.Info("无法获取可用的 Wails 版本，请稍后再试")
+		return
+	}
+	if semver.Compare(info.Version, Version) <= 0 {
 		err := zenity.Info("当前已经是最新版本")
 		if err != nil {
 			return
@@ -555,10 +527,10 @@ func E检查更新_window() {
 	新文件名 := 下载文件夹路径 + "/" + 应用名称 + "_latest.exe"
 	info := E获取Github仓库Releases版本和更新内容()
 	if info == nil {
-		zenity.Info("网络原因无法获取更新信息")
+		zenity.Info("无法获取可用的 Wails 版本，请稍后再试")
 		return
 	}
-	if info.Version == Version {
+	if semver.Compare(info.Version, Version) <= 0 {
 		err := zenity.Info("当前已经是最新版本")
 		if err != nil {
 			return

@@ -1,12 +1,18 @@
 name: Desktop builds
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Wails release version (vX.Y.Z)
+        type: string
+        required: true
+        default: v0.6.0
   pull_request:
   workflow_call:
     inputs:
       version:
         type: string
-        default: v0.0.1
+        default: v0.6.0
 
 permissions:
   contents: read
@@ -58,6 +64,17 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: bash build/package.sh "$VERSION"
+      - name: Check packaged designer and embedded demo
+        run: |
+          case "$RUNNER_OS" in
+            macOS) binary=build/bin/GoEasyDesigner.app/Contents/MacOS/GoEasyDesigner ;;
+            Windows) binary=build/bin/GoEasyDesigner.exe ;;
+            Linux) binary=build/bin/GoEasyDesigner ;;
+          esac
+          "$binary" --create-demo build/HelloWindow
+          test -s build/HelloWindow/frontend/src/win/design.json
+          test -s build/HelloWindow/frontend/src/win/event.js
+          test -s build/HelloWindow/go.mod
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ runner.os }}
@@ -67,3 +84,4 @@ jobs:
             GoEasyDesigner/build/bin/*.exe
             GoEasyDesigner/build/bin/*.zip
             GoEasyDesigner/build/bin/*.dmg
+            GoEasyDesigner/build/bin/*.tar.gz

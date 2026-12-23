@@ -115,7 +115,9 @@ await Dialogs.Info({Title: '提示', Message: '祖国 你好'})
 
 ### 下载 GoEasyDesigner
 
-下载最新版本: https://github.com/duolabmeng6/GoEasyDesigner/releases
+[Wails 版下载](https://github.com/duolabmeng6/GoEasyDesigner/releases/latest) · [Node.js / Electron 版下载](https://github.com/duolabmeng6/GoEasyDesigner/releases/tag/electron-v1.0.0) · [ElectronDesigner 源码](https://github.com/duolabmeng6/GoEasyDesigner/tree/ElectronDesigner)
+
+Wails 版使用本分支的项目格式。Electron 版采用独立的设计文件和事件接口，包含可视化编辑、AI 项目技能和一页账本示例。请按项目类型下载。
 
 界面设计文件在这里
 
